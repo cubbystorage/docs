@@ -6297,6 +6297,7 @@ as <code>payment.token</code> when paying move-in charges through <a href="#chec
     <span class="hljs-attr">&quot;cardExpiration&quot;</span>: <span class="hljs-string">&quot;03/24&quot;</span>,
     <span class="hljs-attr">&quot;cardLastFour&quot;</span>: <span class="hljs-string">&quot;1234&quot;</span>,
     <span class="hljs-attr">&quot;cardHolder&quot;</span>: <span class="hljs-string">&quot;Bebe Flatley&quot;</span>,
+    <span class="hljs-attr">&quot;cardFundingType&quot;</span>: <span class="hljs-string">&quot;CREDIT&quot;</span>,
     <span class="hljs-attr">&quot;customerId&quot;</span>: <span class="hljs-string">&quot;cust_BqaN6zApXCH&quot;</span>,
     <span class="hljs-attr">&quot;contact&quot;</span>: {
         <span class="hljs-attr">&quot;address&quot;</span>: <span class="hljs-string">&quot;2055 Earnest Mountain&quot;</span>,
@@ -6380,6 +6381,10 @@ Unvalidated payment methods may be rejected by the payment gateway when used for
 <li><code>acssAccountLastFour</code> - the last four digits of the ACSS account</li>
 </ul>
 </li>
+</ul>
+<h3 id="optional-properties-29">Optional Properties</h3>
+<ul>
+<li><code>cardFundingType</code> - when <code>methodType</code> is <code>CREDIT_CARD</code>, how the card is funded, which can be <code>CREDIT</code>, <code>DEBIT</code>, <code>PREPAID</code> or <code>UNKNOWN</code>. Send the funding type your payment gateway reports for the card. When omitted, the card is saved as <code>UNKNOWN</code>. Credit-card processing fees are charged only on cards saved as <code>CREDIT</code>, so a card saved without a funding type is not charged the fee, even at a facility that has processing fees configured.</li>
 </ul>
 <h2 id="products">Products</h2>
 <ul>
@@ -6838,7 +6843,7 @@ array — which carry the program-wide <code>coverageOptions</code>.</p>
 <li><code>premiumAmount</code> - the premium in cents, per one billing cycle of the facility the coverage is sold at. See
 <a href="#billing-cycles">Billing Cycles</a></li>
 </ul>
-<h3 id="optional-properties-29">Optional Properties</h3>
+<h3 id="optional-properties-30">Optional Properties</h3>
 <ul>
 <li><code>expansions</code> - an array of strings which can be used to include additional data in the response; the only supported
 value for this endpoint is <code>coverageProgram</code></li>
@@ -6912,7 +6917,7 @@ Join each level to its program via <code>coverageProgramId</code>. Each program 
 <li>or</li>
 <li><code>leaseId</code> - limit results to policies for a particular lease</li>
 </ul>
-<h3 id="optional-properties-30">Optional Properties</h3>
+<h3 id="optional-properties-31">Optional Properties</h3>
 <ul>
 <li><code>activeOnOrAfter</code> - limits results to policies which are active on or after a specific date</li>
 <li><code>activeOnOrBefore</code> - limits results to policies which are active on or before a specific date</li>
@@ -7010,7 +7015,7 @@ be looked up here.</p>
 <li>or</li>
 <li><code>leaseId</code> - limits results to payments applied to a particular lease, plus the attempts made against it that never settled</li>
 </ul>
-<h3 id="optional-properties-31">Optional Properties</h3>
+<h3 id="optional-properties-32">Optional Properties</h3>
 <ul>
 <li><code>paymentDateOnOrAfter</code> - limits results to payments which were made on or after a specific date</li>
 <li><code>paymentDateOnOrBefore</code> - limits results to payments which were made on or before a specific date</li>
@@ -7089,7 +7094,7 @@ with error code <code>8102</code>. A retry of a request that timed out is theref
 <li><code>reason</code> - why the payment is refunded, at most 250 characters. Shown to staff in Cubby</li>
 <li><code>bypassApproval</code> - <code>true</code> to refund the payment at once, <code>false</code> to send the request to Cubby's approval queue</li>
 </ul>
-<h3 id="optional-properties-32">Optional Properties</h3>
+<h3 id="optional-properties-33">Optional Properties</h3>
 <ul>
 <li><code>leaseAmounts</code> - how the refund is split across the leases the payment paid. Required when it paid several
 <ul>
@@ -7303,7 +7308,7 @@ Omitted when the facility collects the whole bid</li>
 <li><code>leaseId</code> - the ID of the lease to start the lien process for</li>
 <li><code>auctionId</code> - the ID of the auction to include the lease in</li>
 </ul>
-<h3 id="optional-properties-33">Optional Properties</h3>
+<h3 id="optional-properties-34">Optional Properties</h3>
 <ul>
 <li><code>sendEmailAndSms</code> - a boolean indicating if email and SMS notices should be sent, defaults to <code>false</code></li>
 <li><code>sendToAlternativeContacts</code> - a boolean indicating if alternative contacts should be notified, defaults to <code>false</code></li>
@@ -7402,7 +7407,7 @@ the shape of the customer <code>contact</code> returned by <a href="#customers-s
 </ul>
 <p>Exactly one of <code>winningBidderId</code> and <code>winningBidder</code> must be supplied. For <code>UNSOLD</code>, none of the properties below and
 none of <code>bidAmount</code>, <code>winningBidderId</code> and <code>winningBidder</code> may be supplied.</p>
-<h3 id="optional-properties-34">Optional Properties</h3>
+<h3 id="optional-properties-35">Optional Properties</h3>
 <ul>
 <li><code>remainingBid</code> - for a unit sold on an online auction platform that kept its fee: the part of the bid the facility
 collects, in cents. Must be greater than zero and less than <code>bidAmount</code></li>
@@ -7621,7 +7626,7 @@ select which automated actions to pause. See
 <a href="#delinquency-exemptions-search">Delinquency Exemptions Search</a> for what each one does. At least one must be
 <code>true</code></li>
 </ul>
-<h3 id="optional-properties-35">Optional Properties</h3>
+<h3 id="optional-properties-36">Optional Properties</h3>
 <ul>
 <li><code>otherReason</code> - a description of the reason. Required when <code>reason</code> is <code>OTHER</code></li>
 <li><code>note</code> - free text kept with the exemption, shown to staff in the Cubby app</li>
@@ -7666,7 +7671,7 @@ through this API. Clearing a note that carries one is rejected with a <code>400<
 <li><code>leaseId</code> - the ID of the lease whose exemption to change. A lease with no active exemption is rejected with a
 <code>400</code></li>
 </ul>
-<h3 id="optional-properties-36">Optional Properties</h3>
+<h3 id="optional-properties-37">Optional Properties</h3>
 <ul>
 <li><code>reason</code> - one of <code>BANKRUPTCY</code>, <code>DECEASED</code>, <code>MILITARY_SERVICE</code>, <code>PAYMENT_ARRANGEMENT</code>, or <code>OTHER</code></li>
 <li><code>otherReason</code> - a description of the reason. Required when <code>reason</code> is <code>OTHER</code>, so clearing it while the reason
@@ -7855,7 +7860,7 @@ when the task last changed</p>
 <li><code>unitId</code> - limits results to tasks for a specific unit</li>
 <li><code>customerId</code> - limits results to tasks for a specific customer</li>
 </ul>
-<h3 id="optional-properties-37">Optional Properties</h3>
+<h3 id="optional-properties-38">Optional Properties</h3>
 <ul>
 <li><code>status</code> - filters tasks by status; one of <code>OPEN</code>, <code>COMPLETED</code>, or <code>ARCHIVED</code></li>
 <li><code>due</code> - when <code>true</code>, filters to tasks whose due date has arrived, read in each task's facility timezone — so
@@ -7896,7 +7901,7 @@ endpoint are <code>facility</code>, <code>unit</code>, and <code>tenant</code></
 <li><code>facilityId</code> - the ID of the facility to create the task in</li>
 <li><code>title</code> - the title of the task</li>
 </ul>
-<h3 id="optional-properties-38">Optional Properties</h3>
+<h3 id="optional-properties-39">Optional Properties</h3>
 <ul>
 <li><code>description</code> - a description of the task</li>
 <li><code>dueDate</code> - the due date of the task (YYYY-MM-DD). Cannot be in the past, read in the facility's own timezone</li>
@@ -7928,7 +7933,7 @@ are managed in the Cubby app and are preserved by this endpoint.</p>
 <ul>
 <li><code>taskId</code> - the ID of the task to update</li>
 </ul>
-<h3 id="optional-properties-39">Optional Properties</h3>
+<h3 id="optional-properties-40">Optional Properties</h3>
 <ul>
 <li><code>title</code> - the title of the task</li>
 <li><code>description</code> - a description of the task</li>
@@ -9021,7 +9026,7 @@ completion can return a task the client never created.</p>
 <ul>
 <li><code>facilityIds</code> - an array of facility IDs to generate the report for</li>
 </ul>
-<h3 id="optional-properties-40">Optional Properties</h3>
+<h3 id="optional-properties-41">Optional Properties</h3>
 <ul>
 <li><code>throughDate</code> - the date to compute the aging buckets as of; defaults to the facility's current date</li>
 <li><code>expansions</code> - an array of strings which can be used to include additional data in the response; the only supported
@@ -9501,7 +9506,7 @@ Cubby, for example.</li>
 <li>or</li>
 <li><code>organizationId</code> - limits results to facilities in a specific organization</li>
 </ul>
-<h3 id="optional-properties-41">Optional Properties</h3>
+<h3 id="optional-properties-42">Optional Properties</h3>
 <ul>
 <li><code>expansions</code> - an array of strings which can be used to include additional data in the response; supported for this
 endpoint are <code>organization</code> and <code>schedules</code></li>
@@ -9590,7 +9595,7 @@ from your own site, create a lead with <a href="#leads-create">Leads Create</a>.
 <li>or</li>
 <li><code>facilityId</code> - limits results to pricing groups in a particular facility</li>
 </ul>
-<h3 id="optional-properties-42">Optional Properties</h3>
+<h3 id="optional-properties-43">Optional Properties</h3>
 <ul>
 <li><code>expansions</code> - an array of strings which can be used to include additional data in the response; supported for this
 endpoint are <code>discounts</code></li>
