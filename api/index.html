@@ -1495,6 +1495,10 @@ var n=this.pipeline.run(e.tokenizer(t)),r=new e.Vector,i=[],o=this._fields.reduc
               <ul class="toc-list-h2">
                 
                   <li>
+                    <a href="#december-2026" class="toc-h2 toc-link" data-title="December 2026">December 2026</a>
+                  </li>
+                
+                  <li>
                     <a href="#november-2026" class="toc-h2 toc-link" data-title="November 2026">November 2026</a>
                   </li>
                 
@@ -1870,7 +1874,7 @@ Example via curl:</p>
 </tr>
 <tr>
 <td>Coverage</td>
-<td><code>search</code>, <code>enroll</code>, <code>unenroll</code>, <code>add-private-policy</code>, <code>remove-private-policy</code>, <code>download-private-policy</code></td>
+<td><code>search</code>, <code>enroll</code>, <code>unenroll</code>, <code>cancel-coverage-change</code>, <code>add-private-policy</code>, <code>remove-private-policy</code>, <code>download-private-policy</code>, <code>approve-private-policy</code>, <code>reject-private-policy</code></td>
 </tr>
 <tr>
 <td>Coverage Levels</td>
@@ -2110,7 +2114,7 @@ Example via curl:</p>
 <tbody>
 <tr>
 <td>Coverage</td>
-<td><code>search</code>, <code>enroll</code>, <code>unenroll</code>, <code>add-private-policy</code>, <code>remove-private-policy</code>, <code>download-private-policy</code></td>
+<td><code>search</code>, <code>enroll</code>, <code>unenroll</code>, <code>cancel-coverage-change</code>, <code>add-private-policy</code>, <code>remove-private-policy</code>, <code>download-private-policy</code>, <code>approve-private-policy</code>, <code>reject-private-policy</code></td>
 </tr>
 <tr>
 <td>Coverage Levels</td>
@@ -2242,9 +2246,21 @@ recognized will be accepted with a warning for a notice period, and then rejecte
 start to be rejected will be announced here first.</li>
 </ul>
 <h1 id="changelog">Changelog</h1>
+<h2 id="december-2026">December 2026</h2>
+<ul>
+<li><strong>Leases: <code>autoPayRequired</code></strong> — Lease objects returned by the API, including <code>POST /v1/leases/search</code> and the lease expansions of the customers, units and auctions searches, now carry <code>autoPayRequired</code>, <code>true</code> when the lease requires AutoPay because it moved in through a storefront set to &quot;Required&quot; or was marked when its facility was imported. See <a href="#leases-search">Leases Search</a>.</li>
+<li><strong>Coverage: private policy document on leases</strong> — Lease objects returned by <code>POST /v1/leases/search</code> now carry <code>privatePolicyDocument</code>, the customer's proof of their own insurance, with its <code>status</code> (<code>PENDING_APPROVAL</code>, <code>APPROVED</code> or <code>REJECTED</code>) and <code>uploadedAt</code>. See <a href="#leases-search">Leases Search</a>.</li>
+<li><strong>Coverage: approve or reject a private policy document</strong> — New endpoints <code>POST /v1/coverage/approve-private-policy</code> and <code>POST /v1/coverage/reject-private-policy</code> approve or reject the customer's private policy document. See <a href="#approve-private-policy">Approve Private Policy</a>.</li>
+<li><strong>Coverage: cancel a scheduled coverage change</strong> — New endpoint <code>POST /v1/coverage/cancel-coverage-change</code> cancels a lease's scheduled coverage change (<code>coverageChange</code>). See <a href="#cancel-coverage-change">Cancel Coverage Change</a>.</li>
+<li><strong>Coverage Enroll and Unenroll: <code>result</code></strong> — <code>POST /v1/coverage/enroll</code> and <code>POST /v1/coverage/unenroll</code> now return <code>data.result</code>: <code>CHANGED</code>, <code>UNCHANGED</code> or <code>SCHEDULED</code>. See <a href="#coverage-enroll">Coverage Enroll</a>.</li>
+<li><strong>Coverage Enroll: <code>coverageAutoenrollable</code> enforced</strong> — <code>POST /v1/coverage/enroll</code> now rejects a lease whose <code>coverageAutoenrollable</code> is <code>false</code> with a <code>400</code>.</li>
+<li><strong>Leases Search: <code>coverageType</code> filter</strong> — <code>POST /v1/leases/search</code> accepts <code>coverageType</code>, returning only leases whose current <code>coverage.coverageType</code> is that value. See <a href="#leases-search">Leases Search</a>.</li>
+</ul>
 <h2 id="november-2026">November 2026</h2>
 <ul>
+<li><strong>Leads and Leases: marketing attribution</strong> — <code>POST /v1/leads/create</code>, <code>POST /v1/leases/create</code> and <code>POST /v1/leases/checkout</code> accept an optional <code>attribution</code> object with the UTM parameters, the Google and Microsoft Ads click IDs, the referrer, the landing page and your own Google Analytics IDs of the website visit that produced the lead or lease. Cubby records the visit with its source, medium and channel on the lead and the lease, so leads from your own website appear with their marketing source in Cubby's reports and in your BigQuery data. See <a href="#lead-attribution">Lead Attribution</a>.</li>
 <li><strong>Leases Search: <code>recurringFee</code> expansion</strong> — <code>POST /v1/leases/search</code> accepts a <code>recurringFee</code> expansion that returns the recurring fees set on each lease, including fees not charged yet. See <a href="#leases-search">Leases Search</a>.</li>
+<li><strong>Facilities: <code>ACCESS_HOURS</code> schedule type</strong> — <code>systemTypes</code> on the schedules of the <code>schedules</code> expansion can now also be <code>ACCESS_HOURS</code>, for the schedule that holds a facility's general access hours. A facility has at most one schedule of each system type. See <a href="#facilities">Facilities</a>.</li>
 <li><strong>Send Email: large attachments arrive as download links</strong> — When the attachments of an email sent with <code>POST /v1/messages/email/send</code> total more than 7 MB, the largest ones are no longer attached. The email body ends with a download link for each of them, labelled with the file name, and the links expire 7 days after the email is sent. Before, attachments were always attached, and an email whose attachments were too large for the email provider was not delivered. The request and response are unchanged. See <a href="#send-email">Send Email</a>.</li>
 <li><strong>Pricing groups and Rent Roll: <code>targetRate</code></strong> — Pricing groups on <code>POST /v1/pricing-groups/search</code>, every expanded pricing group, and each entry of <code>POST /v1/reports/rent-roll</code> now carry <code>targetRate</code>, the rate the operator aims to rent the pricing group at, in cents. It is omitted when the operator has set no target rate. <code>POST /v1/pricing-groups/change-rates</code> accepts an optional <code>targetRate</code> to set it, or <code>null</code> to remove it. See <a href="#pricing-group-search">Pricing Group Search</a>, <a href="#pricing-groups-change-rates">Pricing Groups Change Rates</a> and <a href="#rent-roll-report">Rent Roll Report</a>.</li>
 <li><strong>Discounts: <code>discountStart</code></strong> — Periodic discounts on <code>POST /v1/discounts/search</code>, and on the <code>discounts</code> expansions of <code>POST /v1/pricing-groups/search</code> and <code>POST /v1/storefront/pricing-groups/search</code>, now carry <code>discountStart</code> (<code>NOW</code>, <code>NEXT_MONTH</code> or <code>SPECIFIC_MONTH</code>). See <a href="#discounts-search">Discounts Search</a>.</li>
@@ -2252,6 +2268,7 @@ start to be rejected will be announced here first.</li>
 <li><strong>Storefront Pricing Groups Search: value-pricing prices start from the cheapest tier on offer</strong> — For a value-pricing unit type whose tiers show on the storefront, <code>price</code> and <code>strikethroughPrice</code> on <code>POST /v1/storefront/pricing-groups/search</code> now start from the cheapest tier a customer can still rent, as the storefront card does. They used to start from the web rate. The two differ when the lowest tier is sold out, and the price is then higher, because each tier costs at least $1 more than the tier below it. No field is added or removed, and other unit types are unchanged. <code>POST /v1/pricing-groups/search</code> still returns the raw rates. See <a href="#storefront-pricing-groups-search">Storefront Pricing Groups Search</a>.</li>
 <li><strong>Value pricing: tier prices round to whole dollars, and <code>tierWebRates</code> on pricing groups</strong> — Better and Best (<code>MEDIUM</code> and <code>HIGHEST</code>) tier prices now round to the nearest whole dollar, and 50 cents rounds up. After rounding, each tier price is at least $1 above the tier below it, so a price can go up by more than 50 cents. Good (<code>LOWEST</code>) still equals the base rate. Pricing groups on <code>POST /v1/pricing-groups/search</code>, and every expanded pricing group, carry a new <code>tierWebRates</code> field on <code>APPROVED</code> groups: the 3 rounded tier prices at the web rate, in cents, in Good, Better, Best order, per one facility billing cycle like <code>webRate</code>. See <a href="#pricing-group-search">Pricing Group Search</a> and the tier formula in <a href="#value-pricing-strategies-search">Value Pricing Strategies Search</a>.</li>
 <li><strong>Auctions: complete with a pending deposit refund</strong> — <code>POST /v1/auctions/complete</code> with <code>depositAction</code> <code>REFUND</code> now completes the auction in the same call even when the payment provider does not settle the refund at once: the auctioned lease moves to <code>COMPLETE</code> and <code>depositRefund.status</code> is <code>PENDING</code>. Before, the auctioned lease stayed in <code>PAYMENT_RECEIVED</code> until the refund settled. If the payment provider later declines the refund, the deposit stays held for the winner until it is refunded again from the Cubby app. Completion is now also refused while a refund of the bid is pending, as it already was for a refund of the deposit. See <a href="#complete-auction">Complete auction</a>.</li>
+<li><strong>Checkout Component: AutoPay can be required</strong> — Operators can now set a storefront's AutoPay at checkout to &quot;Optional: Not selected&quot;, &quot;Optional: Preselected&quot; or &quot;Required&quot; in the storefront builder; this replaces the &quot;Enable AutoPay by default&quot; checkbox. On a storefront set to &quot;Required&quot;, <code>&lt;cubby-checkout&gt;</code> shows AutoPay as required instead of a checkbox, saves the card for AutoPay before charging it, and fails a checkout sent without AutoPay with the new response code <code>7504</code>. A tenant portal checkout link (<code>POST /v1/leads/get-checkout-link</code>) follows the same rule. <code>POST /v1/leases/disable-auto-pay</code> still turns AutoPay off on such a lease, and also lifts the requirement, as do <code>POST /v1/leases/schedule-move-out</code> and <code>POST /v1/leases/update-scheduled-move-out</code> with <code>disableAutoPay</code> set to <code>true</code>. <code>POST /v1/leases/checkout</code> is not affected. See <a href="#checkout-component">Checkout Component</a>.</li>
 <li><strong>General Ledger reports: <code>leaseId</code> on every line</strong> — Line items of <code>POST /v1/reports/general-ledger/accrual</code> and the <code>details</code> of line items of <code>POST /v1/reports/general-ledger/cash</code> now carry <code>leaseId</code>, the ID of the lease the entry is booked to. On the cash report each line pairs a payment with the charge it paid, and both always belong to the same lease. <code>leaseId</code> is omitted for entries not booked to a lease, such as auction and merchandise sale entries, and on the accrual report the payment method account side of a payment. See <a href="#general-ledger-cash-based-report">General Ledger Cash Based Report</a> and <a href="#general-ledger-accrual-based-report">General Ledger Accrual Based Report</a>.</li>
 <li><strong>Leads: get a checkout link</strong> — New endpoint <code>POST /v1/leads/get-checkout-link</code> returns <code>checkoutLink</code>, the tenant portal link where a customer rents from the quote held on a lead and pays the move-in charges. It is the link Cubby sends in its reservation confirmation, so an integration can now text or read it to the customer itself. The lead must be active and have a pricing group. Available to the <code>Manager</code> role. See <a href="#leads-get-checkout-link">Leads Get Checkout Link</a>.</li>
 <li><strong>Pricing Groups Change Rates: <code>walkInRate</code> field</strong> — <code>POST /v1/pricing-groups/change-rates</code> now accepts an optional <code>walkInRate</code>, in cents. When you send <code>null</code>, the walk-in rate comes from the pricing strategy again, or from the standard rate if the group has no strategy. When you leave it out, the walk-in rate does not change. <code>POST /v1/pricing-groups/search</code> already returns <code>walkInRate</code>. See <a href="#pricing-groups-change-rates">Pricing Groups Change Rates</a>.</li>
@@ -3002,8 +3019,8 @@ Sunday first (index <code>0</code> = Sunday, <code>6</code> = Saturday). Each el
 <code>{&quot;from&quot;: &quot;HH:MM:SS&quot;, &quot;to&quot;: &quot;HH:MM:SS&quot;}</code> giving the open and close times in the facility's local time zone. The
 example above is closed on Sunday and Saturday and open 09:00–17:00 Monday through Friday.</li>
 <li><code>category</code> - <code>SYSTEM</code> for Cubby-managed schedules or <code>CUSTOM</code> for operator-defined schedules</li>
-<li><code>systemTypes</code> - for <code>SYSTEM</code> schedules, the system functions the schedule drives; zero or more of <code>PHONE_SUPPORT</code>,
-<code>OFFICE_HOURS</code></li>
+<li><code>systemTypes</code> - for <code>SYSTEM</code> schedules, the system functions the schedule drives; zero or more of <code>ACCESS_HOURS</code>,
+<code>OFFICE_HOURS</code>, <code>PHONE_SUPPORT</code></li>
 </ul>
 <h2 id="facility-groups">Facility Groups</h2>
 <ul>
@@ -4253,6 +4270,92 @@ re-finding them with <a href="#customers-search">Customers Search</a>.</p>
 <li><code>emailMarketing</code> - a boolean; <code>true</code> opts in to promotional email, <code>false</code> records that the customer wants transactional email only</li>
 </ul>
 </li>
+<li><code>attribution</code> - the website visit that produced the lead. See <a href="#lead-attribution">Lead Attribution</a></li>
+</ul>
+<h3 id="lead-attribution">Lead Attribution</h3>
+<blockquote>
+<p>Request Body — attribution, on leads/create, leases/create and leases/checkout</p>
+</blockquote>
+<pre class="highlight tab tab-json"><code>{
+  <span class="hljs-attr">&quot;attribution&quot;</span>: {
+    <span class="hljs-attr">&quot;utmSource&quot;</span>: <span class="hljs-string">&quot;google&quot;</span>,
+    <span class="hljs-attr">&quot;utmMedium&quot;</span>: <span class="hljs-string">&quot;cpc&quot;</span>,
+    <span class="hljs-attr">&quot;utmCampaign&quot;</span>: <span class="hljs-string">&quot;boise-spring&quot;</span>,
+    <span class="hljs-attr">&quot;utmTerm&quot;</span>: <span class="hljs-string">&quot;storage units boise&quot;</span>,
+    <span class="hljs-attr">&quot;utmContent&quot;</span>: <span class="hljs-string">&quot;ad-variant-b&quot;</span>,
+    <span class="hljs-attr">&quot;gclid&quot;</span>: <span class="hljs-string">&quot;Cj0KCQiA...&quot;</span>,
+    <span class="hljs-attr">&quot;referrer&quot;</span>: <span class="hljs-string">&quot;https://www.google.com/&quot;</span>,
+    <span class="hljs-attr">&quot;landingPage&quot;</span>: <span class="hljs-string">&quot;https://www.example-storage.com/boise?utm_source=google&amp;utm_medium=cpc&quot;</span>,
+    <span class="hljs-attr">&quot;gaMeasurementId&quot;</span>: <span class="hljs-string">&quot;G-ABC123XYZ&quot;</span>,
+    <span class="hljs-attr">&quot;gaClientId&quot;</span>: <span class="hljs-string">&quot;1234567890.1795600000&quot;</span>,
+    <span class="hljs-attr">&quot;gaSessionId&quot;</span>: <span class="hljs-string">&quot;1795600000&quot;</span>
+  }
+}
+</code></pre>
+<p>When a lead or lease comes from your own website, send <code>attribution</code> with the request that the visitor's form or
+checkout makes. Every field is optional. Without <code>attribution</code>, nothing changes. No value makes the request fail:
+text longer than Cubby stores is shortened, and a click ID or Google Analytics ID longer than Cubby stores is left
+out.</p>
+<h4 id="capturing-the-visit">Capturing the visit</h4>
+<p>On the first page of the visit, read:</p>
+<ul>
+<li><code>landingPage</code> from <code>location.href</code></li>
+<li><code>referrer</code> from <code>document.referrer</code></li>
+<li>the UTM parameters and click IDs from the query string of that page</li>
+</ul>
+<p>Keep them, for example in <code>localStorage</code>, and send them when the visitor submits a form or checks out. Read them on
+the first page only. On your form page, <code>document.referrer</code> is a page of your own site, and the visit would count as
+<code>Direct</code>.</p>
+<p>Send the UTM parameters and click IDs in their own fields. Cubby does not read them from <code>landingPage</code>.</p>
+<p>Read the Google Analytics IDs when the visitor submits the form or checks out, not on the first page, so that
+<code>gaSessionId</code> is the session that converted.</p>
+<p>When the visitor comes back later, replace the stored visit unless the new one is direct: no UTM parameters, no
+click ID, and no referrer from another site. Google Analytics also credits a conversion to the last visit that was
+not direct.</p>
+<p>Send <code>attribution</code> only on the request made during the visit. A later <a href="#create-lease">Create Lease</a> for the same
+lead, for example one made at your office, does not need it. The lease is then attributed to the lead's <code>source</code>.</p>
+<h4 id="how-cubby-classifies-the-visit">How Cubby classifies the visit</h4>
+<p>Cubby records the visit on the lead, and on the lease when one is created, and works out its source, medium and
+channel. Channels have Google Analytics' names, such as <code>Paid Search</code>, <code>Organic Social</code> or
+<code>Email</code>:</p>
+<ul>
+<li>a Google Ads click (<code>gclid</code>, <code>gbraid</code> or <code>wbraid</code>) is <code>google</code> / <code>cpc</code>, <code>Paid Search</code>, and a Microsoft Ads click
+(<code>msclkid</code>) is <code>bing</code> / <code>cpc</code>, <code>Paid Search</code>, whatever the UTM parameters say</li>
+<li>otherwise UTM parameters are used as sent, and the channel follows from the kind of source (search engine, social
+network, video site, email, AI assistant) and medium (paid, display, social, organic, email, referral). Google
+Business Profile links tagged as <code>gbp</code>, <code>gmb</code> or <code>local</code> count as <code>Organic Search</code></li>
+<li>otherwise the referrer decides: a search engine is <code>Organic Search</code>, a social network <code>Organic Social</code>, an email
+service or webmail <code>Email</code>, an AI assistant <code>AI Assistant</code>, another site <code>Referral</code>, and no referrer, or one from
+your own site, <code>Direct</code></li>
+</ul>
+<p>The <code>utmMedium</code> is the lead's <strong>Marketing source</strong> in Cubby's lead reports, as it is for leads from Cubby's
+storefront. A visit without one leaves it empty, even a Google Ads click: Google's auto-tagging adds <code>gclid</code> but no
+UTM parameters. Add <code>utm_medium</code> to your ad URLs to see those leads by marketing source.</p>
+<p>No API endpoint returns the visit. If you have a Cubby BigQuery share, the visit is in your data:</p>
+<ul>
+<li><code>customer_touches</code> has <code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>utm_term</code>, <code>utm_content</code>, <code>gclid</code>, <code>gbraid</code>,
+<code>wbraid</code>, <code>msclkid</code>, <code>referrer_host</code>, <code>landing_page</code>, <code>traffic_source</code>, <code>traffic_medium</code> and <code>channel</code>. Its
+<code>source</code> is the UTM medium, or the lead's <code>source</code> without one</li>
+<li><code>customer_touches</code> also has <code>site_ga_measurement_id</code>, <code>site_ga_client_id</code> and <code>site_ga_session_id</code>, the IDs from
+your own Google Analytics. Join them to your Google Analytics BigQuery export on <code>user_pseudo_id</code> =
+<code>site_ga_client_id</code> and the <code>ga_session_id</code> event parameter = <code>site_ga_session_id</code>. They do not join to Cubby's
+<code>ga_events</code></li>
+<li><code>leads</code> takes <code>marketing_source</code> from the lead's first touch when Cubby's Google Analytics has no session for it</li>
+</ul>
+<p>Cubby stores the host of <code>referrer</code>, and the host and path of <code>landingPage</code>. Query strings are not stored.</p>
+<h3 id="attribution-properties">Attribution Properties</h3>
+<ul>
+<li><code>utmSource</code>, <code>utmMedium</code>, <code>utmCampaign</code>, <code>utmTerm</code>, <code>utmContent</code> - the UTM parameters of the landing page</li>
+<li><code>gclid</code>, <code>gbraid</code>, <code>wbraid</code> - the Google Ads click ID of the landing page. Google adds <code>gbraid</code> or <code>wbraid</code>
+instead of <code>gclid</code> for some iOS traffic</li>
+<li><code>msclkid</code> - the Microsoft Ads click ID of the landing page</li>
+<li><code>referrer</code> - the address of the page that sent the visitor to your site. For a visitor from an Android app, the
+<code>android-app://</code> address the browser reports</li>
+<li><code>landingPage</code> - the address of the first page of the visit</li>
+<li><code>gaMeasurementId</code> - the measurement ID (<code>G-...</code>) of your Google Analytics property</li>
+<li><code>gaClientId</code> - your Google Analytics client ID for the visitor, from <code>gtag('get', '&lt;measurement ID&gt;', 'client_id', ...)</code></li>
+<li><code>gaSessionId</code> - your Google Analytics session ID, from <code>gtag('get', '&lt;measurement ID&gt;', 'session_id', ...)</code>. Read
+it when the visitor submits the form or checks out</li>
 </ul>
 <h3 id="leads-update">Leads Update</h3>
 <p><code>POST /v1/leads/update</code></p>
@@ -4314,7 +4417,8 @@ re-finding them with <a href="#customers-search">Customers Search</a>.</p>
 </code></pre>
 <p>Generates a link which can be sent to the customer to rent online: they review the quote held on the lead and pay
 the move-in charges in the tenant portal. This is the link Cubby sends in its reservation confirmation
-email and text message. Each request generates a new link, which expires after 30 days.</p>
+email and text message. Each request generates a new link, which expires after 30 days. AutoPay at this
+checkout follows the storefront's AutoPay setting, as described under <a href="#checkout-component">Checkout Component</a>.</p>
 <p>The request is rejected with a <code>400</code> when:</p>
 <ul>
 <li>the lead's status is <code>CONVERTED</code>, <code>UNQUALIFIED</code> or <code>DUPLICATE</code></li>
@@ -4411,6 +4515,7 @@ email and text message. Each request generates a new link, which expires after 3
         <span class="hljs-attr">&quot;privatePolicyNumber&quot;</span>: <span class="hljs-literal">null</span>,
         <span class="hljs-attr">&quot;privatePolicyExpirationDate&quot;</span>: <span class="hljs-literal">null</span>,
         <span class="hljs-attr">&quot;coverageAutoenrollable&quot;</span>: <span class="hljs-literal">true</span>,
+        <span class="hljs-attr">&quot;privatePolicyDocument&quot;</span>: <span class="hljs-literal">null</span>,
         <span class="hljs-attr">&quot;unitContents&quot;</span>: <span class="hljs-string">&quot;Personal vehicle&quot;</span>,
         <span class="hljs-attr">&quot;storingVehicle&quot;</span>: <span class="hljs-literal">true</span>,
         <span class="hljs-attr">&quot;vehicle&quot;</span>: {
@@ -4478,6 +4583,8 @@ email and text message. Each request generates a new link, which expires after 3
 <li><code>activeOnOrBefore</code> - limits results to leases which are active on or before a specific date</li>
 <li><code>updatedAfter</code> - limits results to leases whose <code>updatedAt</code> is <strong>strictly after</strong> the given UTC timestamp (ISO-8601, e.g. <code>2024-03-01T12:00:00.000000Z</code>). Use for incremental polling — pass the timestamp of your last sync to skip the boundary record on the next call.</li>
 <li><code>updatedBefore</code> - limits results to leases whose <code>updatedAt</code> is <strong>strictly before</strong> the given UTC timestamp.</li>
+<li><code>coverageType</code> - limits results to leases whose current <code>coverage.coverageType</code> is the given value:
+<code>ORGANISATION</code>, <code>PRIVATE_POLICY</code> or <code>NONE</code>. Omitted or <code>null</code> returns leases of every coverage type</li>
 <li><code>expansions</code> - an array of strings which can be used to include additional data in the response; supported for this</li>
 <li>endpoint are <code>facility</code>, <code>unit</code>, <code>pricingGroup</code>, <code>ledger</code>, <code>customer</code>, <code>compliance</code>, <code>recurringFee</code></li>
 </ul>
@@ -4498,6 +4605,11 @@ facility, like <code>monthlyRentalAmount</code></li>
 <li><code>paidThroughDate</code> - the last day covered by the charges that have posted to the lease and been paid</li>
 <li><code>prepaidBalance</code> - the lease's prepaid (credit) balance in cents: money received ahead of charges that have not posted yet. <code>0</code> when the lease holds none</li>
 <li><code>impliedPaidThroughDate</code> - the last day the lease would be paid through once <code>prepaidBalance</code> is applied to the lease's upcoming recurring charges (rent, coverage, recurring fees and their taxes, at the current rates). Will be populated only when searching by <code>leaseId</code> or <code>customerId</code>. See <a href="#paid-through-date-and-prepayments">Paid-through date and prepayments</a></li>
+<li><code>autoPayRequired</code> - <code>true</code> when the lease requires AutoPay: it moved in through a storefront whose AutoPay at
+checkout is set to &quot;Required&quot;, or it was marked when its facility was imported. The tenant can't turn AutoPay
+off in the tenant portal. A manager in Cubby, <a href="#disable-autopay">Disable AutoPay</a>, or
+<a href="#schedule-move-out">Schedule Move Out</a> or <a href="#update-scheduled-move-out">Update Scheduled Move Out</a> with
+<code>disableAutoPay</code> set to <code>true</code> lifts the requirement</li>
 <li><code>coverage</code> - the current coverage details for the lease:
 <ul>
 <li><code>coverageType</code> - the type of coverage, which can be <code>ORGANISATION</code> for organization-provided coverage,<code>PRIVATE_POLICY</code> for tenant-provided coverage or <code>NONE</code> for no coverage required</li>
@@ -4518,6 +4630,17 @@ facility, like <code>monthlyRentalAmount</code></li>
 <li><code>coverageLevelId</code> - the ID of the new coverage level for the lease, if the coverage change is to organization-provided coverage</li>
 <li><code>premiumAmount</code> - the new premium amount in cents, per one billing cycle of the lease's facility</li>
 <li><code>coverageAmount</code> - the new coverage amount in cents</li>
+</ul>
+</li>
+<li><code>privatePolicyNumber</code> - the policy number of the customer's own insurance, as entered in Cubby. Empty when none was entered</li>
+<li><code>privatePolicyExpirationDate</code> - the expiration date of the customer's own insurance (YYYY-MM-DD), or <code>null</code></li>
+<li><code>coverageAutoenrollable</code> - <code>false</code> when the lease is blocked from enrollment; <a href="#coverage-enroll">Coverage Enroll</a>
+rejects it</li>
+<li><code>privatePolicyDocument</code> - the customer's proof of their own insurance, or <code>null</code> when none is on file or the lease is
+on a coverage plan. A lease can have this document without <code>privatePolicyNumber</code> or <code>privatePolicyExpirationDate</code>:
+<ul>
+<li><code>status</code> - <code>PENDING_APPROVAL</code> (not reviewed yet), <code>APPROVED</code> or <code>REJECTED</code></li>
+<li><code>uploadedAt</code> - when the document was uploaded, as an ISO-8601 UTC timestamp</li>
 </ul>
 </li>
 <li><code>scheduledMoveOut</code> - details about a scheduled move-out for the lease, if one exists:
@@ -5188,6 +5311,7 @@ reservations, so offer a group only while it is above <code>0</code>.</p>
 <li><code>upsellFeeIds</code> - an array of upsell fee IDs to add as recurring charges on the lease. Each ID must come from <a href="#get-upsells">Get Upsells</a> for the same <code>unitId</code>; passing a fee that is not an active optional upgrade for the unit returns a <code>400</code> error. When an upsell comes with terms to sign, that document is attached to the lease for signature, and its status is reported in <code>otherDocuments</code> of <a href="#leases-get-compliances">Leases Get Compliances</a>. Defaults to <code>[]</code>.</li>
 <li><code>source</code> - the lead source, defaults to <code>OTHER</code>. One of: <code>WALK_IN</code>, <code>CALL</code>, <code>CONTACT_FORM</code>, <code>WEBSITE</code>, <code>REFERRAL</code>, <code>SEARCH_ENGINE</code>, <code>DIGITAL_AD</code>, <code>BILLBOARD</code>, <code>PHYSICAL_AD</code>, <code>AI_VOICE_AGENT</code>, <code>SPAREFOOT</code>, <code>MOBILE_APP</code>, <code>KIOSK</code>, <code>BUSINESS_DEVELOPMENT</code>, <code>OTHER</code></li>
 <li><code>customSource</code> - a custom source description, used when <code>source</code> is <code>OTHER</code></li>
+<li><code>attribution</code> - the website visit that produced the lease. It is recorded on the lease, and on the lead when this request creates the lead. See <a href="#lead-attribution">Lead Attribution</a></li>
 <li><code>alternativeContacts</code> - an array of alternative contacts for the lease</li>
 <li><code>customer</code> - the tenant information:</li>
 <li>
@@ -5618,7 +5742,8 @@ full, from the Cubby app.</p>
 <code>BAD_EXPERIENCE</code>, <code>AUCTION</code>, or <code>OTHER</code></li>
 <li><code>moveOutTime</code> - the preferred time of day for the move-out; one of <code>MORNING</code>, <code>LUNCHTIME</code>, <code>AFTERNOON</code>, <code>EVENING</code>,
 or <code>ANYTIME</code></li>
-<li><code>disableAutoPay</code> - a boolean indicating whether to disable auto-pay for the lease</li>
+<li><code>disableAutoPay</code> - a boolean indicating whether to disable auto-pay for the lease. When <code>true</code> and the lease
+requires AutoPay (<code>autoPayRequired</code>), this also lifts that requirement</li>
 </ul>
 <h3 id="optional-properties-24">Optional Properties</h3>
 <ul>
@@ -5659,7 +5784,8 @@ to <code>OTHER</code> without one, or clearing it with <code>null</code> while t
 ignored for any other reason</li>
 <li><code>moveOutTime</code> - the preferred time of day for the move-out; one of <code>MORNING</code>, <code>LUNCHTIME</code>, <code>AFTERNOON</code>, <code>EVENING</code>,
 or <code>ANYTIME</code></li>
-<li><code>disableAutoPay</code> - send <code>true</code> to disable auto-pay for the lease. <code>false</code> leaves auto-pay as it is; use
+<li><code>disableAutoPay</code> - send <code>true</code> to disable auto-pay for the lease. If the lease requires AutoPay
+(<code>autoPayRequired</code>), this also lifts that requirement. <code>false</code> leaves auto-pay as it is; use
 <a href="#enable-autopay">Enable AutoPay</a> to turn it back on</li>
 </ul>
 <h3 id="get-payment-link">Get Payment Link</h3>
@@ -6064,7 +6190,8 @@ rejected with a <code>400</code></li>
   <span class="hljs-attr">&quot;leaseId&quot;</span>: <span class="hljs-string">&quot;lease_V4w64pjUwVK&quot;</span>
 }
 </code></pre>
-<p>Disables AutoPay for a lease.</p>
+<p>Disables AutoPay for a lease. If the lease requires AutoPay, this also lifts that
+requirement, so the tenant can manage AutoPay again.</p>
 <h2 id="payment-methods">Payment Methods</h2>
 <ul>
 <li><a href="#payment-methods-search">Payment Methods Search</a></li>
@@ -6711,10 +6838,13 @@ tax, can still be waived, in cents. <code>0</code> for a charge that cannot be w
 <li><a href="#add-private-policy-info">Add private policy info</a></li>
 <li><a href="#remove-private-policy-info">Remove private policy info</a></li>
 <li><a href="#download-private-policy">Download Private Policy</a></li>
+<li><a href="#approve-private-policy">Approve Private Policy</a></li>
+<li><a href="#reject-private-policy">Reject Private Policy</a></li>
 <li><a href="#coverage-plans">Coverage plans</a></li>
 <li><a href="#coverage-policies-search">Coverage Policies Search</a></li>
 <li><a href="#coverage-enroll">Coverage Enroll</a></li>
 <li><a href="#coverage-policy-unenroll">Coverage Policy Unenroll</a></li>
+<li><a href="#cancel-coverage-change">Cancel Coverage Change</a></li>
 </ul>
 <h3 id="add-private-policy-info">Add private policy info</h3>
 <p><code>POST /v1/coverage/add-private-policy</code></p>
@@ -6724,10 +6854,10 @@ tax, can still be waived, in cents. <code>0</code> for a charge that cannot be w
 <pre class="highlight tab tab-json"><code>{
   <span class="hljs-attr">&quot;leaseId&quot;</span>: <span class="hljs-string">&quot;lease_&lt;ID&gt;&quot;</span>,
   <span class="hljs-attr">&quot;policyNumber&quot;</span>: <span class="hljs-string">&quot;123456&quot;</span>,
-  <span class="hljs-attr">&quot;expirationDate&quot;</span>: <span class="hljs-string">&quot;2024-06-19&quot;</span>,
+  <span class="hljs-attr">&quot;expirationDate&quot;</span>: <span class="hljs-string">&quot;2024-06-19&quot;</span>
 }
 </code></pre>
-<p>Adds the private coverage policy number and expiration date for a lease.</p>
+<p>Sets the private policy number and expiration date of a lease, replacing any already set.</p>
 <h3 id="required-properties-52">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to set the private policy info for</li>
@@ -6736,7 +6866,7 @@ tax, can still be waived, in cents. <code>0</code> for a charge that cannot be w
 </ul>
 <h3 id="error-conditions-9">Error Conditions</h3>
 <ul>
-<li>Lease must not have a private policy number already set</li>
+<li><code>expirationDate</code> must not be in the past</li>
 </ul>
 <h3 id="remove-private-policy-info">Remove private policy info</h3>
 <p><code>POST /v1/coverage/remove-private-policy</code></p>
@@ -6747,7 +6877,8 @@ tax, can still be waived, in cents. <code>0</code> for a charge that cannot be w
   <span class="hljs-attr">&quot;leaseId&quot;</span>: <span class="hljs-string">&quot;lease_&lt;ID&gt;&quot;</span>
 }
 </code></pre>
-<p>Removes the private coverage policy number and expiration date for a lease.</p>
+<p>Removes the private policy number and expiration date of a lease. The private policy document and the lease's
+coverage are unchanged.</p>
 <h3 id="download-private-policy">Download Private Policy</h3>
 <p><code>POST /v1/coverage/download-private-policy</code></p>
 <blockquote>
@@ -6766,14 +6897,55 @@ Content-Disposition: attachment; filename=&quot;private_policy.pdf&quot;
 <blockquote>
 <p>Response Body — coverage/download-private-policy</p>
 </blockquote>
-<p>The response body contains the requested private policy file as a binary stream</p>
+<p>The private policy document as a binary stream, with the file's own <code>Content-Type</code>, such as <code>application/pdf</code> or
+<code>image/png</code>.</p>
 <h3 id="required-properties-53">Required Properties</h3>
 <ul>
-<li><code>leaseId</code> - the ID of the lease to remove the private policy info for</li>
+<li><code>leaseId</code> - the ID of the lease whose private policy document to download</li>
 </ul>
 <h3 id="error-conditions-10">Error Conditions</h3>
 <ul>
-<li>Lease must have a private policy number already set</li>
+<li>The lease must not be on a coverage plan</li>
+<li>The lease must have a private policy document</li>
+</ul>
+<h3 id="approve-private-policy">Approve Private Policy</h3>
+<p><code>POST /v1/coverage/approve-private-policy</code></p>
+<blockquote>
+<p>Request Body — coverage/approve-private-policy</p>
+</blockquote>
+<pre class="highlight tab tab-json"><code>{
+  <span class="hljs-attr">&quot;leaseId&quot;</span>: <span class="hljs-string">&quot;lease_&lt;ID&gt;&quot;</span>
+}
+</code></pre>
+<p>Approves the lease's private policy document, as approving it in Cubby does. The lease's coverage is unchanged.</p>
+<h3 id="required-properties-54">Required Properties</h3>
+<ul>
+<li><code>leaseId</code> - the ID of the lease whose private policy document to approve</li>
+</ul>
+<h3 id="error-conditions-11">Error Conditions</h3>
+<ul>
+<li>The lease must not be on a coverage plan</li>
+<li>The lease must have a private policy document</li>
+</ul>
+<h3 id="reject-private-policy">Reject Private Policy</h3>
+<p><code>POST /v1/coverage/reject-private-policy</code></p>
+<blockquote>
+<p>Request Body — coverage/reject-private-policy</p>
+</blockquote>
+<pre class="highlight tab tab-json"><code>{
+  <span class="hljs-attr">&quot;leaseId&quot;</span>: <span class="hljs-string">&quot;lease_&lt;ID&gt;&quot;</span>
+}
+</code></pre>
+<p>Rejects the lease's private policy document, as rejecting it in Cubby does. The document, policy number and
+expiration date stay on the lease, and its coverage is unchanged.</p>
+<h3 id="required-properties-55">Required Properties</h3>
+<ul>
+<li><code>leaseId</code> - the ID of the lease whose private policy document to reject</li>
+</ul>
+<h3 id="error-conditions-12">Error Conditions</h3>
+<ul>
+<li>The lease must not be on a coverage plan</li>
+<li>The lease must have a private policy document</li>
 </ul>
 <h3 id="coverage-plans">Coverage plans</h3>
 <p><code>POST /v1/coverage-levels/search</code></p>
@@ -6831,7 +7003,7 @@ across all of the facility's pricing groups.</p>
 <p>Each coverage level belongs to a coverage program, identified by <code>coverageProgramId</code>. Request the
 <code>coverageProgram</code> expansion to also receive the program object(s) — returned as the <code>coveragePrograms</code>
 array — which carry the program-wide <code>coverageOptions</code>.</p>
-<h3 id="required-properties-54">Required Properties</h3>
+<h3 id="required-properties-56">Required Properties</h3>
 <p>Exactly one of the following must be provided:</p>
 <ul>
 <li><code>pricingGroupId</code> - limits results to coverage levels of a particular pricing group</li>
@@ -6911,7 +7083,7 @@ Join each level to its program via <code>coverageProgramId</code>. Each program 
   }
 }
 </code></pre>
-<h3 id="required-properties-55">Required Properties</h3>
+<h3 id="required-properties-57">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - limits results to policies in a particular facility</li>
 <li>or</li>
@@ -6928,19 +7100,41 @@ Join each level to its program via <code>coverageProgramId</code>. Each program 
 <p>Request Body — coverage/enroll</p>
 </blockquote>
 <pre class="highlight tab tab-json"><code>{
-  <span class="hljs-attr">&quot;lease&quot;</span>: <span class="hljs-string">&quot;lease_&lt;ID&gt;&quot;</span>, 
+  <span class="hljs-attr">&quot;leaseId&quot;</span>: <span class="hljs-string">&quot;lease_&lt;ID&gt;&quot;</span>,
   <span class="hljs-attr">&quot;coverageLevelId&quot;</span>: <span class="hljs-string">&quot;covlevel_&lt;ID&gt;&quot;</span>,
   <span class="hljs-attr">&quot;immediate&quot;</span>: <span class="hljs-literal">true</span> | <span class="hljs-literal">false</span>
+}
+</code></pre>
+<blockquote>
+<p>Response Body — coverage/enroll</p>
+</blockquote>
+<pre class="highlight tab tab-json"><code>{
+  <span class="hljs-attr">&quot;status&quot;</span>: <span class="hljs-number">200</span>,
+  <span class="hljs-attr">&quot;data&quot;</span>: {
+    <span class="hljs-attr">&quot;result&quot;</span>: <span class="hljs-string">&quot;CHANGED&quot;</span>
+  }
 }
 </code></pre>
 <p>If <code>immediate</code> is true, immediately enrolls a lease at the specified coverage level. Charges to the next rent date are
 automatically prorated. Any coverage which is already paid for is cancelled, with the unused portion credited to the
 account.</p>
 <p>If <code>immediate</code> is false, changes will take effect on the next rent date.</p>
-<h3 id="error-conditions-11">Error Conditions</h3>
+<h3 id="response-properties-4">Response Properties</h3>
 <ul>
-<li>Only leases which are active and in good standing can be enrolled</li>
-<li>Only leases where the <code>coverageAutoenrollable</code> is <code>true</code> may be enrolled</li>
+<li><code>result</code> - what the call did:
+<ul>
+<li><code>CHANGED</code> - the lease was enrolled</li>
+<li><code>UNCHANGED</code> - the lease was already on this coverage level; nothing was charged</li>
+<li><code>SCHEDULED</code> - the enrollment takes effect on the next rent date</li>
+</ul>
+</li>
+</ul>
+<h3 id="error-conditions-13">Error Conditions</h3>
+<ul>
+<li>Only active leases can be enrolled</li>
+<li>Only leases where <code>coverageAutoenrollable</code> is <code>true</code> can be enrolled</li>
+<li>A lease with a scheduled coverage change can't be enrolled. Cancel the change first with
+<a href="#cancel-coverage-change">Cancel Coverage Change</a></li>
 </ul>
 <h3 id="coverage-policy-unenroll">Coverage Policy Unenroll</h3>
 <p><code>POST /v1/coverage/unenroll</code></p>
@@ -6948,16 +7142,54 @@ account.</p>
 <p>Request Body — coverage/unenroll</p>
 </blockquote>
 <pre class="highlight tab tab-json"><code>{
-  <span class="hljs-attr">&quot;lease&quot;</span>: <span class="hljs-string">&quot;lease_&lt;ID&gt;&quot;</span>,
+  <span class="hljs-attr">&quot;leaseId&quot;</span>: <span class="hljs-string">&quot;lease_&lt;ID&gt;&quot;</span>,
   <span class="hljs-attr">&quot;immediate&quot;</span>: <span class="hljs-literal">true</span> | <span class="hljs-literal">false</span>
 }
 </code></pre>
+<blockquote>
+<p>Response Body — coverage/unenroll</p>
+</blockquote>
+<pre class="highlight tab tab-json"><code>{
+  <span class="hljs-attr">&quot;status&quot;</span>: <span class="hljs-number">200</span>,
+  <span class="hljs-attr">&quot;data&quot;</span>: {
+    <span class="hljs-attr">&quot;result&quot;</span>: <span class="hljs-string">&quot;CHANGED&quot;</span>
+  }
+}
+</code></pre>
+<p>Moves a lease off its coverage plan: to <code>PRIVATE_POLICY</code> when the facility's coverage program allows the customer's own
+insurance, otherwise to <code>NONE</code>.</p>
 <p>If <code>immediate</code> is true, immediately unenrolls a lease from coverage. Any coverage which is already paid for is cancelled,
 with the unused portion credited to the account.</p>
 <p>If <code>immediate</code> is false, changes will take effect on the next rent date.</p>
-<h3 id="error-conditions-12">Error Conditions</h3>
+<h3 id="response-properties-5">Response Properties</h3>
 <ul>
-<li>Only leases which are active and have a coverage policy may be unenrolled</li>
+<li><code>result</code> - <code>CHANGED</code>, <code>UNCHANGED</code> (the lease already had that coverage type) or <code>SCHEDULED</code></li>
+</ul>
+<h3 id="error-conditions-14">Error Conditions</h3>
+<ul>
+<li>Only active leases can be unenrolled</li>
+<li>The coverage program must allow the customer's own insurance or no coverage</li>
+<li>A lease with a scheduled coverage change can't be unenrolled. Cancel the change first with
+<a href="#cancel-coverage-change">Cancel Coverage Change</a></li>
+</ul>
+<h3 id="cancel-coverage-change">Cancel Coverage Change</h3>
+<p><code>POST /v1/coverage/cancel-coverage-change</code></p>
+<blockquote>
+<p>Request Body — coverage/cancel-coverage-change</p>
+</blockquote>
+<pre class="highlight tab tab-json"><code>{
+  <span class="hljs-attr">&quot;leaseId&quot;</span>: <span class="hljs-string">&quot;lease_&lt;ID&gt;&quot;</span>
+}
+</code></pre>
+<p>Cancels the lease's scheduled coverage change, shown as <code>coverageChange</code> in <a href="#leases-search">Leases Search</a>. The lease
+keeps its current coverage.</p>
+<h3 id="required-properties-58">Required Properties</h3>
+<ul>
+<li><code>leaseId</code> - the ID of the lease whose scheduled coverage change to cancel</li>
+</ul>
+<h3 id="error-conditions-15">Error Conditions</h3>
+<ul>
+<li>The lease must have a scheduled coverage change</li>
 </ul>
 <h2 id="payments">Payments</h2>
 <ul>
@@ -7006,7 +7238,7 @@ with the unused portion credited to the account.</p>
 <p><code>paymentId</code> is the same identifier that <a href="#checkout">Checkout</a> returns as <code>paymentTransactionId</code> and that
 <a href="#make-payment">Make Payment</a> returns as <code>paymentId</code>, so a payment taken through either of those endpoints can
 be looked up here.</p>
-<h3 id="required-properties-56">Required Properties</h3>
+<h3 id="required-properties-59">Required Properties</h3>
 <p>Exactly one scope must be supplied. Supplying none, or more than one, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>facilityId</code> - limits results to payments taken at a particular facility</li>
@@ -7087,7 +7319,7 @@ If the provider refuses the refund, or the call to it fails, nothing is refunded
 error code <code>8103</code>. You can retry it.</p>
 <p>If the payment has already been refunded, or a refund of it is already waiting for approval, the request is rejected
 with error code <code>8102</code>. A retry of a request that timed out is therefore safe.</p>
-<h3 id="required-properties-57">Required Properties</h3>
+<h3 id="required-properties-60">Required Properties</h3>
 <ul>
 <li><code>paymentId</code> - the ID of the payment, from <a href="#payments-search">Payments Search</a></li>
 <li><code>amount</code> - the amount to refund, in cents. It cannot exceed the payment's <code>amount</code></li>
@@ -7108,7 +7340,7 @@ with error code <code>8102</code>. A retry of a request that timed out is theref
 <li><code>status</code> - <code>APPLIED</code> when the refund was sent, <code>PENDING_APPROVAL</code> when the request waits for approval</li>
 <li><code>paymentStatus</code> - the payment's status after the request, as <a href="#payments-search">Payments Search</a> reports it</li>
 </ul>
-<h3 id="error-conditions-13">Error Conditions</h3>
+<h3 id="error-conditions-16">Error Conditions</h3>
 <ul>
 <li><code>400</code> with code <code>8102</code> - the payment has already been refunded, or a refund of it is already waiting for approval</li>
 <li><code>400</code> with code <code>8103</code> - when <code>bypassApproval</code> is <code>true</code>: the payment provider refused or failed the refund, so
@@ -7197,7 +7429,7 @@ which can't be refunded in Cubby, or the payment's facility is disabled</li>
 }
 </code></pre>
 <p>Search for auctions by facility or auction ID</p>
-<h3 id="required-properties-58">Required Properties</h3>
+<h3 id="required-properties-61">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - limits results to auctions in a particular facility</li>
 <li>or</li>
@@ -7284,7 +7516,7 @@ Omitted when the facility collects the whole bid</li>
 }
 </code></pre>
 <p>Creates a new auction for a facility</p>
-<h3 id="required-properties-59">Required Properties</h3>
+<h3 id="required-properties-62">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - the ID of the facility to create the auction for</li>
 <li><code>auctionTime</code> - the date and time of the auction</li>
@@ -7303,7 +7535,7 @@ Omitted when the facility collects the whole bid</li>
 }
 </code></pre>
 <p>Starts the lien process for a lease, which may include sending lien notices to the tenant and alternative contacts</p>
-<h3 id="required-properties-60">Required Properties</h3>
+<h3 id="required-properties-63">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to start the lien process for</li>
 <li><code>auctionId</code> - the ID of the auction to include the lease in</li>
@@ -7391,7 +7623,7 @@ charged. The response carries the <code>balance</code> the bidder owes.</p>
 <code>PAYMENT_RECEIVED</code>. When the balance is zero, the auctioned lease moves to <code>PAYMENT_RECEIVED</code> straight away.</p>
 <p>The auction must have taken place. A request made before the day of the auction is rejected with a <code>400</code>, as is one
 for a lease that is not in the lien process, whose lien process was cancelled, or whose auction was already settled.</p>
-<h3 id="required-properties-61">Required Properties</h3>
+<h3 id="required-properties-64">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the auctioned lease</li>
 <li><code>outcome</code> - <code>SOLD</code> or <code>UNSOLD</code></li>
@@ -7490,7 +7722,7 @@ it is refunded again from the Cubby app. A
 refund the payment provider declines at once returns a <code>400</code> and leaves the auction in <code>PAYMENT_RECEIVED</code>.</p>
 <p>While a refund of the bid or the deposit made outside this endpoint is pending, a call is rejected with a <code>400</code>,
 whether it asks to refund or to retain.</p>
-<h3 id="required-properties-62">Required Properties</h3>
+<h3 id="required-properties-65">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the auctioned lease</li>
 <li><code>depositAction</code> - what to do with the cleaning deposit: <code>REFUND</code> or <code>RETAIN</code>. Required when a deposit was charged, and
@@ -7557,7 +7789,7 @@ started. The exception is <code>pauseOverlock</code>, which lifts an overlock or
 </code></pre>
 <p>Returns the active delinquency exemptions for a lease, a customer, or a facility. Only active exemptions are
 returned. An exemption that has ended or has been removed is not returned.</p>
-<h3 id="required-properties-63">Required Properties</h3>
+<h3 id="required-properties-66">Required Properties</h3>
 <p>Exactly one of the following:</p>
 <ul>
 <li><code>leaseId</code> - returns the active exemption of a specific lease, or an empty list if the lease has none</li>
@@ -7565,7 +7797,7 @@ returned. An exemption that has ended or has been removed is not returned.</p>
 can access</li>
 <li><code>facilityId</code> - returns the active exemptions of every lease in a specific facility</li>
 </ul>
-<h3 id="response-properties-4">Response Properties</h3>
+<h3 id="response-properties-6">Response Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the exempted lease</li>
 <li><code>customerId</code> - the ID of the lease's customer</li>
@@ -7616,7 +7848,7 @@ created by your API key's user.</p>
 <p>A lease can hold only one active exemption. A create for a lease that already has one is rejected with a <code>400</code> and
 does not replace it. To change an exemption, use
 <a href="#delinquency-exemptions-update">Delinquency Exemptions Update</a>, which reads back the note as well.</p>
-<h3 id="required-properties-64">Required Properties</h3>
+<h3 id="required-properties-67">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to exempt</li>
 <li><code>reason</code> - one of <code>BANKRUPTCY</code>, <code>DECEASED</code>, <code>MILITARY_SERVICE</code>, <code>PAYMENT_ARRANGEMENT</code>, or <code>OTHER</code></li>
@@ -7666,7 +7898,7 @@ already has; turning it off re-applies both immediately if the lease is still ov
 the next daily run. Changing <code>endDate</code> to a later date extends the exemption; there is no limit on how far.</p>
 <p>A file attached to the exemption's note from the dashboard is left untouched, and cannot be added or removed
 through this API. Clearing a note that carries one is rejected with a <code>400</code>.</p>
-<h3 id="required-properties-65">Required Properties</h3>
+<h3 id="required-properties-68">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose exemption to change. A lease with no active exemption is rejected with a
 <code>400</code></li>
@@ -7701,7 +7933,7 @@ delinquency flow. For example, use this when a tenant re-enrolls in AutoPay befo
 is no longer returned by <a href="#delinquency-exemptions-search">Delinquency Exemptions Search</a>. If the exemption paused
 overlock, the lease is checked at once and is overlocked or locked out of the gate again if it is still overdue.
 Other automated actions resume from the next daily run.</p>
-<h3 id="required-properties-66">Required Properties</h3>
+<h3 id="required-properties-69">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose exemption to cancel. A lease with no active exemption is rejected with a
 <code>400</code></li>
@@ -7743,7 +7975,7 @@ Other automated actions resume from the next daily run.</p>
 }
 </code></pre>
 <p>Search for notes related to leases, customers, leads, units, or pricing groups.</p>
-<h3 id="required-properties-67">Required Properties</h3>
+<h3 id="required-properties-70">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - limits results to notes for a specific lease</li>
 <li>or</li>
@@ -7755,7 +7987,7 @@ Other automated actions resume from the next daily run.</p>
 <li>or</li>
 <li><code>pricingGroupId</code> - limits results to notes for a specific pricing group</li>
 </ul>
-<h3 id="response-properties-5">Response Properties</h3>
+<h3 id="response-properties-7">Response Properties</h3>
 <ul>
 <li><code>text</code> - the text of the note</li>
 <li><code>createdAt</code> - the date and time the note was created, as an ISO-8601 UTC timestamp (e.g. <code>2024-03-01T12:00:00.000000Z</code>)</li>
@@ -7776,7 +8008,7 @@ Other automated actions resume from the next daily run.</p>
 }
 </code></pre>
 <p>Creates a new note related to a lease, customer, lead, unit, or pricing group.</p>
-<h3 id="required-properties-68">Required Properties</h3>
+<h3 id="required-properties-71">Required Properties</h3>
 <ul>
 <li><code>text</code> - the text of the note</li>
 <li>and one of</li>
@@ -7851,7 +8083,7 @@ Other automated actions resume from the next daily run.</p>
 </code></pre>
 <p>Search for tasks by ID, facility, organization, unit, or customer, optionally narrowed by status, due date, or
 when the task last changed</p>
-<h3 id="required-properties-69">Required Properties</h3>
+<h3 id="required-properties-72">Required Properties</h3>
 <p>Exactly one of the following:</p>
 <ul>
 <li><code>taskId</code> - returns the single task with this ID</li>
@@ -7896,7 +8128,7 @@ endpoint are <code>facility</code>, <code>unit</code>, and <code>tenant</code></
 </code></pre>
 <p>Creates a new task at the specified facility and returns its <code>taskId</code>, for use with
 <a href="#tasks-update">Tasks Update</a> or the <code>taskId</code> scope on <a href="#tasks-search">Tasks Search</a></p>
-<h3 id="required-properties-70">Required Properties</h3>
+<h3 id="required-properties-73">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - the ID of the facility to create the task in</li>
 <li><code>title</code> - the title of the task</li>
@@ -7929,7 +8161,7 @@ sent as <code>null</code> is cleared. Sending a whole open task back unchanged i
 be cleared — an explicit <code>null</code> for either is ignored — and <code>dueDate</code> cannot be cleared on a task that repeats.</p>
 <p>A task stays at the facility it was created in. Its assignees, attachments, team assignments and repeat settings
 are managed in the Cubby app and are preserved by this endpoint.</p>
-<h3 id="required-properties-71">Required Properties</h3>
+<h3 id="required-properties-74">Required Properties</h3>
 <ul>
 <li><code>taskId</code> - the ID of the task to update</li>
 </ul>
@@ -8104,7 +8336,7 @@ completion can return a task the client never created.</p>
 }
 </code></pre>
 <p>Generates a cash basis general ledger report for a facility over a specified time period.</p>
-<h3 id="required-properties-72">Required Properties</h3>
+<h3 id="required-properties-75">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - the ID of the facility to generate the report for</li>
 <li><code>startDate</code> - the start date for the report in <code>YYYY-MM-DD</code> format</li>
@@ -8611,7 +8843,7 @@ completion can return a task the client never created.</p>
 }
 </code></pre>
 <p>Generates an accrual basis general ledger report for a facility over a specified time period.</p>
-<h3 id="required-properties-73">Required Properties</h3>
+<h3 id="required-properties-76">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - the ID of the facility to generate the report for</li>
 <li><code>startDate</code> - the start date for the report in <code>YYYY-MM-DD</code> format</li>
@@ -9022,7 +9254,7 @@ completion can return a task the client never created.</p>
 }
 </code></pre>
 <p>Generates an aged receivables report for one or more facilities.</p>
-<h3 id="required-properties-74">Required Properties</h3>
+<h3 id="required-properties-77">Required Properties</h3>
 <ul>
 <li><code>facilityIds</code> - an array of facility IDs to generate the report for</li>
 </ul>
@@ -9242,7 +9474,7 @@ only <code>outstandingAmount</code> and <code>range</code> (<code>RANGE_UNKNOWN<
 }
 </code></pre>
 <p>Generates a rent roll report for one or more facilities.</p>
-<h3 id="required-properties-75">Required Properties</h3>
+<h3 id="required-properties-78">Required Properties</h3>
 <ul>
 <li><code>facilityIds</code> - an array of facility IDs to generate the report for</li>
 <li><code>throughDate</code> - the date through which to calculate rent due in <code>YYYY-MM-DD</code> format</li>
@@ -9366,7 +9598,7 @@ lease's cycle; the two differ only for a lease on a different cycle than its fac
 }
 </code></pre>
 <p>Generates a merchant services disbursements report for one or more facilities over a specified time period. The report includes batch-level settlement summaries and individual transaction details from configured payment providers (Stripe, Payabli).</p>
-<h3 id="required-properties-76">Required Properties</h3>
+<h3 id="required-properties-79">Required Properties</h3>
 <ul>
 <li><code>facilityIds</code> - an array of facility IDs to generate the report for</li>
 <li><code>startDate</code> - the start date for the report in <code>YYYY-MM-DD</code> format</li>
@@ -9500,7 +9732,7 @@ Cubby, for example.</li>
 }
 </code></pre>
 <p>Search for storefront-visible facilities by facility or organization</p>
-<h3 id="required-properties-77">Required Properties</h3>
+<h3 id="required-properties-80">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - limits results to a specific facility</li>
 <li>or</li>
@@ -9589,7 +9821,7 @@ from your own site, create a lead with <a href="#leads-create">Leads Create</a>.
 (<code>customerId</code> or a <code>customer</code> object), <code>source</code> set to <code>WAITLIST_FORM</code>, <code>pricingGroupId</code> and
 <code>targetMoveInDate</code>. The lead triggers the same new-lead notification as a storefront sign-up.
 <a href="#leads-search">Leads Search</a> reports its <code>origin</code> as <code>API</code>.</p>
-<h3 id="required-properties-78">Required Properties</h3>
+<h3 id="required-properties-81">Required Properties</h3>
 <ul>
 <li><code>pricingGroupId</code> - limits results to a specific pricing group</li>
 <li>or</li>
@@ -9636,7 +9868,7 @@ allows overbooking). It is <code>false</code> exactly when <code>rentableUnits</
 }
 </code></pre>
 <p>Sends an SMS message to a customer</p>
-<h3 id="required-properties-79">Required Properties</h3>
+<h3 id="required-properties-82">Required Properties</h3>
 <ul>
 <li><code>customerId</code> - the ID of the customer to send the message to</li>
 <li><code>facilityId</code> - the ID of the facility to send the message from</li>
@@ -9706,7 +9938,7 @@ name. The links expire 7 days after the email is sent.</p>
   --form <span class="hljs-string">&#x27;attachments=@invoice.pdf&#x27;</span> \
   --form <span class="hljs-string">&#x27;attachments=@receipt.pdf&#x27;</span>
 </code></pre>
-<h3 id="required-properties-80">Required Properties</h3>
+<h3 id="required-properties-83">Required Properties</h3>
 <p>The following fields belong inside the JSON <code>request</code> part:</p>
 <ul>
 <li><code>customerId</code> - the ID of the customer to send the message to</li>
@@ -9770,6 +10002,12 @@ customer is charged.</p>
 returned.  Should it change between the price the customer was shown and their payment, the checkout fails
 with response code <code>7501</code>, the same code as an expired quote: fetch a fresh price and let the customer
 confirm the new total.</p>
+<p>AutoPay at checkout follows the storefront's setting in the storefront builder: &quot;Optional: Not selected&quot;,
+&quot;Optional: Preselected&quot; or &quot;Required&quot;.  On a storefront set to &quot;Required&quot;, the checkout shows AutoPay as
+required instead of a checkbox and saves the card for AutoPay before charging it, and a checkout sent
+without AutoPay fails with response code <code>7504</code>.  A tenant who moves in this way can't turn AutoPay off in
+the tenant portal; a manager, <code>POST /v1/leases/disable-auto-pay</code>, or a scheduled move-out with
+<code>disableAutoPay</code> set to <code>true</code> can.</p>
 <blockquote>
 <p>Checkout for a Specific Unit</p>
 </blockquote>
