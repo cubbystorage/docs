@@ -41,8 +41,8 @@ analytics,auctions,lease_configuration_id,STRING,The lease configuration (lien a
 analytics,auctions,org_id,STRING,The organization identifier. Common filter field.
 analytics,auctions,updated_at,DATETIME,Timestamp when the auction record was last updated.
 analytics,book_entries,,TABLE,"Materialized book-entry table. Contains one row per accounting book entry (charges, payments, credits, and transfers), enriched with facility, lease, unit, and contact context. The pre-calculated amt_* columns make it easier to aggregate common financial metrics. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
-analytics,book_entries,accrual_end,DATE,"The last date of the period this entry covers (e.g., the end of the rent period for a rent charge). NULL for entries that do not cover a period."
-analytics,book_entries,accrual_start,DATE,The date from which this entry accrues (relevant for rent charges).
+analytics,book_entries,accrual_end,DATE,"Last day (inclusive) of the service period this entry covers, e.g. the end of the rent period for a rent charge, including prorated move-in and move-out periods. NULL for entries that do not cover a period. When set, accrual_end is on or after accrual_start. To spread an entry by day with the same rounding Cubby's accrual reports use: N = DATE_DIFF(accrual_end, accrual_start, DAY) + 1, and day i (1..N) gets ROUND(amount * i / N, 2) - ROUND(amount * (i - 1) / N, 2), so the days sum exactly to amount."
+analytics,book_entries,accrual_start,DATE,"First day of the service period this entry covers, as stored on the entry. Not clamped to the entry date: a backdated charge starts before entry_date_time, and prepaid rent starts after it. When the entry has no stored start, falls back to the date of entry_date_time. Whenever accrual_end is set, this is the entry's own period start."
 analytics,book_entries,added_by,STRING,"Name of the manager/user who created the journal entry, as shown in 'Added by' on the ledger. NULL for entries not created by a user."
 analytics,book_entries,added_by_manager_id,STRING,"External ID (user_...) of the manager/user who created the journal entry. May be absent from managers, which lists only the org's own managers (e.g., Cubby call-center staff are not included). NULL when added_by is NULL."
 analytics,book_entries,amount,NUMERIC,The monetary amount of the entry.
@@ -83,32 +83,57 @@ analytics,book_entries,txn_id,INT64,Internal numeric ID of the journal entry; ma
 analytics,book_entries,type,STRING,The type of ledger entry - CREDIT/DEBIT
 analytics,book_entries,unit,STRING,The unit name. Denormalized.
 analytics,book_entries,unit_id,STRING,The unit associated with this entry. Joins to units.unit_id.
-analytics,call_agent_availability,,TABLE,"Materialized call-agent-availability table. Aggregates manager status durations by day and status for call-center availability reporting. One row per manager per availability status per day, with days in the organization's call-center time zone. Row-level security enforced via a BigQuery Row Access Policy on org_id."
+analytics,call_agent_availability,,TABLE,"Materialized call-agent-availability table. Aggregates manager status durations by day and status for call-center availability reporting. One row per manager per availability status, status name and custom busy status per day, with days in the organization's call-center time zone. Row-level security enforced via a BigQuery Row Access Policy on org_id."
+analytics,call_agent_availability,custom_status_name,STRING,The custom status the agent chose when setting themselves busy (for example Lunch or Coaching). Set only for status_raw BUSY_REASON; each custom status is its own row.
 analytics,call_agent_availability,day,DATE,"The date for which availability is recorded, in the organization's call-center time zone (see time_zone)."
 analytics,call_agent_availability,manager_id,STRING,The manager/agent whose availability is recorded. Joins to managers.manager_id.
 analytics,call_agent_availability,manager_name,STRING,The manager's name. Denormalized from managers.
 analytics,call_agent_availability,org_id,STRING,The organization identifier. Common filter field.
-analytics,call_agent_availability,status_name,STRING,"Human-readable availability status name (e.g., Available, On Call, Offline)."
+analytics,call_agent_availability,status_category,STRING,"Normalized status: AVAILABLE, RINGING, ON_A_CALL, WRAP_UP, BUSY, UNAVAILABLE or OFFLINE, or OTHER for a status code the mapping does not recognize. See call_agent_status_log.status_category."
+analytics,call_agent_availability,status_name,STRING,"Readable status name, for example Available, Ringing, On a call, Wrap-up, Busy, Busy (custom status), Offline (outside working hours). Covers both Spoke and Calls+ status codes. NULL for a status code the mapping does not recognize (status_category is then OTHER)."
 analytics,call_agent_availability,status_raw,STRING,The raw status code from the phone system.
 analytics,call_agent_availability,time_zone,STRING,"The time zone day is bucketed in: the organization's call-center time zone, set in Cubby's call-center settings. America/New_York for organizations without one."
 analytics,call_agent_availability,total_duration_seconds,INT64,Total seconds the agent spent in this status on the given day. Interval is attributed in full to the day it started in
-analytics,call_center_reservations,,TABLE,"Materialized call-center-reservations table. Contains one row each time the call-center queue offered a call to an agent, with the queue, the agent, whether they accepted it, and any transfer. A call that rings several agents has several rows. Only organizations using Cubby's call-center queue have rows. Timestamps are in facility local time; for calls not tied to a facility, they are in the organization's call-center time zone. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,call_agent_status_log,,TABLE,"Materialized call-agent status log. One row per agent status change, for Spoke and Calls+ (Flex) agents, with when the status started and ended. Answers what an agent was doing at a given moment: available, ringing, on a call, wrapping up, busy (including the custom status the agent chose, such as Lunch or Coaching), unavailable or offline. call_agent_availability is the daily rollup of this table, and call_missed_team_snapshot uses it to show what a team was doing when a call was missed. Timestamps are in the organization's call-center time zone. The agent's email and the phone system's internal ids are not exposed. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,call_agent_status_log,agent_status_log_id,INT64,Unique identifier for the status change. Primary key.
+analytics,call_agent_status_log,can_receive_calls,BOOL,TRUE when the agent could be offered a new call (status_category = AVAILABLE).
+analytics,call_agent_status_log,custom_status_name,STRING,"The custom status the agent chose when setting themselves busy (for example Lunch, Break, Coaching, External Process). Set only when status_detail is BUSY_REASON."
+analytics,call_agent_status_log,duration_seconds,INT64,Seconds the agent spent in this status. NULL for the agent's current status.
+analytics,call_agent_status_log,ended_at,DATETIME,"Timestamp of the agent's next status change, in the organization's call-center time zone. NULL for the agent's current status."
+analytics,call_agent_status_log,is_current,BOOL,"TRUE for the agent's latest status, which has not ended yet."
+analytics,call_agent_status_log,manager_id,STRING,The agent. Joins to managers.manager_id.
+analytics,call_agent_status_log,manager_name,STRING,The agent's name. Denormalized.
+analytics,call_agent_status_log,org_id,STRING,The organization identifier. Common filter field.
+analytics,call_agent_status_log,started_at,DATETIME,"Timestamp when the agent entered this status, in the organization's call-center time zone."
+analytics,call_agent_status_log,status_category,STRING,"Normalized status: AVAILABLE, RINGING, ON_A_CALL, WRAP_UP, BUSY, UNAVAILABLE or OFFLINE, or OTHER for a status code the mapping does not recognize. The same mapping covers Spoke and Calls+ agents."
+analytics,call_agent_status_log,status_detail,STRING,"The reason the agent was not available, as recorded by the phone system (for example ON_A_CALL, WRAP_UP, BUSY_REASON, BUSY_UNTIL, OFFLINE_HOURS). NULL for available, ringing and plain offline statuses."
+analytics,call_agent_status_log,status_name,STRING,"Readable status, for example Available, On a call, Wrap-up, Busy (custom status), Offline (outside working hours). NULL for a status code the mapping does not recognize."
+analytics,call_agent_status_log,status_raw,STRING,"The status as recorded by the phone system: AVAILABLE, RINGING, BUSY, UNAVAILABLE or OFFLINE."
+analytics,call_agent_status_log,time_zone,STRING,"The time zone started_at and ended_at are in: the organization's call-center time zone, else America/New_York."
+analytics,call_center_reservations,,TABLE,"Materialized call-center-reservations table. Contains one row each time the call-center queue offered a call to an agent or a facility desk phone, with the queue, the agent, whether they accepted it, and any transfer. A call that rings several agents has several rows. Join call_center_tasks on call_center_task_id for the queue task the offer belongs to. Only organizations using Cubby's call-center queue have rows. Timestamps are in facility local time; for calls not tied to a facility, they are in the organization's call-center time zone. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
 analytics,call_center_reservations,accepted_at,DATETIME,"Timestamp when the agent accepted the call, in facility local time. NULL if never accepted."
+analytics,call_center_reservations,agent_offer_attempt,INT64,"How many times this agent or desk phone had been offered this task, including this offer. 2 or more means the same call rang them again."
 analytics,call_center_reservations,call_center_reservation_id,INT64,Unique identifier for the offer. Primary key.
+analytics,call_center_reservations,call_center_task_id,INT64,The queue task this offer belongs to: one call waiting for one team. Joins to call_center_tasks.call_center_task_id.
 analytics,call_center_reservations,call_child_id,INT64,The call leg that was offered. Joins to call_child.call_child_id.
 analytics,call_center_reservations,call_id,INT64,The parent call. Joins to calls.call_id. NULL when the call could not be linked.
 analytics,call_center_reservations,created_at,DATETIME,"Timestamp when the row was created, in facility local time."
 analytics,call_center_reservations,direction,STRING,INBOUND or OUTBOUND. NULL for the few offers whose queue task was not recorded.
 analytics,call_center_reservations,end_reason,STRING,"Why the offer ended, as reported by the call-center system (for example 'All reservations were completed' or 'hangup'). Often NULL."
 analytics,call_center_reservations,ended_at,DATETIME,"Timestamp when the offer ended, in facility local time."
-analytics,call_center_reservations,facility_id,STRING,The facility the call was for. Joins to facilities.facility_id. NULL for calls not tied to a facility.
+analytics,call_center_reservations,facility_id,STRING,"The facility the call was for. Joins to facilities.facility_id. For an offer to a desk phone with no facility on the call, the desk phone's facility. NULL for calls not tied to a facility."
 analytics,call_center_reservations,facility_name,STRING,The facility name. Denormalized.
-analytics,call_center_reservations,manager_id,STRING,The agent the call was offered to. Joins to managers.manager_id.
-analytics,call_center_reservations,manager_name,STRING,The agent's name. Denormalized.
+analytics,call_center_reservations,manager_id,STRING,"The agent the call was offered to. Joins to managers.manager_id. NULL for desk-phone offers, which have no person attached."
+analytics,call_center_reservations,manager_name,STRING,The agent's name. Denormalized. NULL for desk-phone offers.
+analytics,call_center_reservations,offer_outcome,STRING,"What happened to the offer, normalized from status and end_reason: ANSWERED (accepted), NO_ANSWER (rang out without being accepted), DECLINED (the agent rejected it), ANSWERED_BY_OTHER (withdrawn because someone else accepted the call), WITHDRAWN (withdrawn with no one accepting), CALLER_HUNG_UP (the caller hung up while it was ringing), CANCELED (canceled for another reason) or IN_PROGRESS."
+analytics,call_center_reservations,offer_sequence,INT64,"Order of this offer within its queue task, starting at 1. Offers that ring at the same moment are ordered by id."
+analytics,call_center_reservations,offer_target_type,STRING,"Who the call was offered to: AGENT (a person signed in to Calls+) or DESK_PHONE (a facility's desk phone, which rings at the facility and has no person attached; see facility_id). UNKNOWN for the rare offer to a worker that is neither."
 analytics,call_center_reservations,offered_at,DATETIME,"Timestamp when the call was offered to the agent, in facility local time."
 analytics,call_center_reservations,org_id,STRING,The organization identifier. Common filter field.
 analytics,call_center_reservations,queue_name,STRING,"The call-center queue the call was waiting in, as set up for the organization."
+analytics,call_center_reservations,ring_seconds,INT64,"Seconds from the offer until it was accepted, or until it ended if not accepted."
 analytics,call_center_reservations,status,STRING,"What happened to the offer: COMPLETED (accepted and finished), TIMEOUT (not answered in time), REJECTED (declined by the agent), CANCELED (the call left the queue before the agent answered, for example because the caller hung up), RESCINDED (withdrawn, for example because another agent took the call), or ACCEPTED, WRAPPING or OFFERED while still in progress."
+analytics,call_center_reservations,team_id,INT64,"The team (manager group) the call was offered through: the team recorded on the offer, else the team its queue serves (see call_center_tasks.team_id). NULL for outbound calls, which use Calls+'s Outbound Calls queue rather than a team."
 analytics,call_center_reservations,team_name,STRING,The agent's team (manager group) at the time of the offer.
 analytics,call_center_reservations,transfer_initiated_by_manager_id,STRING,The agent who transferred the call. Joins to managers.manager_id. NULL when not a transfer.
 analytics,call_center_reservations,transfer_initiated_by_manager_name,STRING,The transferring agent's name. Denormalized.
@@ -117,8 +142,53 @@ analytics,call_center_reservations,transfer_started_at,DATETIME,"Timestamp when 
 analytics,call_center_reservations,transfer_status,STRING,"For a transfer, whether it completed, failed, was canceled or is still initiated. NULL when not a transfer."
 analytics,call_center_reservations,updated_at,DATETIME,"Timestamp when the row was last updated, in facility local time."
 analytics,call_center_reservations,wrapup_at,DATETIME,"Timestamp when the call ended and the agent started wrap-up, in facility local time. NULL if never accepted."
+analytics,call_center_tasks,,TABLE,"Materialized call-center-tasks table. One row per Calls+ (Flex) queue task: one call waiting for one team. A call that rolls from one team to another (for example from a facility to the call center) has one task per team. Shows the team, how long the call waited, how many agents or desk phones it was offered to, who answered, and why the task ended, both as reported and as a normalized category. Offers are in call_center_reservations. The caller's number and location and other routing internals in the source task are never exposed. Timestamps are in facility local time; for calls not tied to a facility, they are in the organization's call-center time zone. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,call_center_tasks,agents_offered_count,INT64,Number of different agents (people) the call was offered to. Desk phones are counted in desk_phone_offers_count.
+analytics,call_center_tasks,answered_at,DATETIME,"Timestamp when the call was accepted, in facility local time."
+analytics,call_center_tasks,answered_by_manager_id,STRING,The agent who accepted the call. Joins to managers.manager_id. NULL when a desk phone answered or the call was unanswered.
+analytics,call_center_tasks,answered_by_manager_name,STRING,That agent's name. Denormalized.
+analytics,call_center_tasks,answered_by_type,STRING,"Who accepted the call: AGENT, DESK_PHONE, or UNKNOWN for the rare offer to a worker that is neither. NULL when unanswered."
+analytics,call_center_tasks,answered_reservation_id,INT64,The accepted offer. Joins to call_center_reservations.call_center_reservation_id.
+analytics,call_center_tasks,assignment_status,STRING,"The task's final state as reported by the phone system: COMPLETED (an agent or desk phone took the call), CANCELED (it left the queue unanswered), or PENDING, RESERVED, ASSIGNED or WRAPPING while in progress."
+analytics,call_center_tasks,call_center_task_id,INT64,Unique identifier for the queue task. Primary key. Joins to call_center_reservations.call_center_task_id.
+analytics,call_center_tasks,call_child_id,INT64,"The call leg that was queued, when recorded. Joins to call_child.call_child_id."
+analytics,call_center_tasks,call_id,INT64,The call. Joins to calls.call_id.
+analytics,call_center_tasks,call_tree_id,INT64,The call tree that queued the call. Joins to call_trees.call_tree_id. NULL for tasks not created by a call tree (for example outbound calls).
+analytics,call_center_tasks,call_tree_node_id,STRING,The call tree's agent-handoff node that queued the call.
+analytics,call_center_tasks,call_tree_run_id,INT64,The call-tree run that queued the call. Joins to call_tree_runs.call_tree_run_id.
+analytics,call_center_tasks,call_tree_step_number,INT64,The step of that run that queued the call. Joins to call_tree_steps on call_tree_run_id and step_number.
+analytics,call_center_tasks,created_at,DATETIME,"Timestamp when the call entered this team's queue, in facility local time."
+analytics,call_center_tasks,desk_phone_offers_count,INT64,Number of offers to facility desk phones.
+analytics,call_center_tasks,direction,STRING,INBOUND or OUTBOUND.
+analytics,call_center_tasks,end_reason,STRING,"Why the task ended, as reported by the phone system, with internal worker ids removed (for example 'Task canceled on Workflow timeout' or 'hangup'). NULL when not reported."
+analytics,call_center_tasks,end_reason_category,STRING,"end_reason normalized: ANSWERED; QUEUE_TIMEOUT (the call waited the maximum time for this team); CALLER_HUNG_UP; CALLER_CHOSE_VOICEMAIL (the caller left the queue by choosing a leave-a-voicemail option; end reason 'leave'); WORKFLOW_SKIPPED (the call entered the team and left it at once because it could not be assigned: for a facility team, the call had no facility; for other teams, every agent was at capacity); CALLEE_NO_ANSWER (outbound calls only: the person called did not answer; end reason 'RoutingTarget not available for Reservation acceptance'); EXPIRED (the task's time to live ran out); ROUTING_ERROR; IN_PROGRESS; UNKNOWN (canceled and the phone system sent no reason); or OTHER."
+analytics,call_center_tasks,ended_at,DATETIME,"Timestamp when the task ended, in facility local time."
+analytics,call_center_tasks,facility_id,STRING,The facility the call was for. Joins to facilities.facility_id. Falls back to the facility recorded on the task when the call has none. NULL for calls not tied to a facility.
+analytics,call_center_tasks,facility_name,STRING,The facility name. Denormalized.
+analytics,call_center_tasks,first_offered_at,DATETIME,"Timestamp of the first offer, in facility local time. NULL when the call was never offered."
+analytics,call_center_tasks,is_answered,BOOL,TRUE when an agent or desk phone accepted the call from this queue.
+analytics,call_center_tasks,last_offer_outcome,STRING,offer_outcome of the most recent offer (see call_center_reservations.offer_outcome). NULL when the call was never offered.
+analytics,call_center_tasks,offers_count,INT64,Number of times the call was offered to an agent or desk phone. 0 means the call waited without ringing anyone.
+analytics,call_center_tasks,offers_declined_count,INT64,Number of offers an agent rejected.
+analytics,call_center_tasks,offers_no_answer_count,INT64,Number of offers that rang out without being accepted.
+analytics,call_center_tasks,org_id,STRING,The organization identifier. Common filter field.
+analytics,call_center_tasks,rings_desk_phone,BOOL,TRUE when the task was set to ring the facility's desk phone.
+analytics,call_center_tasks,seconds_in_queue,INT64,"Seconds from entering the queue to the task ending. For an answered task this includes the conversation, because a task ends when the call does."
+analytics,call_center_tasks,seconds_to_answer,INT64,Seconds from entering the queue to being accepted.
+analytics,call_center_tasks,team_id,INT64,"The team (manager group) the task was queued for, resolved from the queue the task ended in, else from the team recorded on its last offer. A queue that records no team id is matched to a team of the same name in the organization, ignoring a leading '[Calls] ' on the team's name. NULL for outbound calls, which use Calls+'s Outbound Calls queue rather than a team."
+analytics,call_center_tasks,team_name,STRING,"The team's current name, else the queue's name."
+analytics,call_center_tasks,workflow_name,STRING,"The routing workflow that queued the call, as named in Calls+ (for example CSC Service or Location)."
+analytics,call_center_team_members,,TABLE,"Materialized call-center team roster history. One row per day, team and agent on that team, from the app's daily roster snapshot (taken at the end of each day, US Eastern), plus today's roster until today's snapshot is taken. Answers 'who was on this team on a given day', for example to tell a team's own agents from other employees who answered its calls. History starts on 2026-11-23. A day the snapshot job did not complete has no rows; call_missed_team_snapshot uses the next day's roster for such days (see its team_roster_date). Teams are the app's teams (manager groups), shared by Spoke and Calls+ (Flex). Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,call_center_team_members,call_center_team_member_id,STRING,"Unique identifier for the row: roster date, team and agent. Primary key."
+analytics,call_center_team_members,is_current_roster,BOOL,"TRUE for today's roster, read live because today's snapshot has not been taken yet. FALSE for snapshot rows."
+analytics,call_center_team_members,manager_id,STRING,The agent on the team. Joins to managers.manager_id.
+analytics,call_center_team_members,manager_name,STRING,The agent's name. Denormalized.
+analytics,call_center_team_members,org_id,STRING,The organization identifier. Common filter field.
+analytics,call_center_team_members,roster_date,DATE,"The day this roster is for. Snapshot rosters are taken at the end of the day (US Eastern), so a change made during the day shows on that day's row."
+analytics,call_center_team_members,team_id,INT64,The team (manager group). Joins to call_center_tasks.team_id and call_center_reservations.team_id.
+analytics,call_center_team_members,team_name,STRING,The team's name on that day.
 analytics,call_child,,TABLE,"Materialized call-child table. Contains one row per child call interaction — a single inbound call may have multiple legs (e.g., IVR, transfer to agent). Enriched with abandonment logic, facility context, assigned manager details, and a customer-facing call script with recorded Patty action telemetry. Use for granular call routing and agent-level analysis. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
-analytics,call_child,abandoned,BOOL,Whether the caller hung up before the call was answered by an agent (true/false)
+analytics,call_child,abandoned,BOOL,"Whether the caller hung up before the call was answered (true/false). For Calls+ (Flex) inbound calls, TRUE when call_outcomes.outcome is ABANDONED; see call_outcomes for the reason. For Spoke, TRUE for an unanswered inbound call where the caller made no IVR selection. NULL for outbound calls."
 analytics,call_child,agent_type,STRING,"The type of agent handling this leg (e.g., human, bot/IVR)."
 analytics,call_child,answered_at,DATETIME,Timestamp when this leg was answered.
 analytics,call_child,call_child_id,INT64,Unique identifier for the child call leg.
@@ -133,28 +203,175 @@ analytics,call_child,manager_id,STRING,"The manager who handled this leg, if hum
 analytics,call_child,manager_name,STRING,The manager's name. Denormalized.
 analytics,call_child,org_id,STRING,The organization identifier. Common filter field.
 analytics,call_child,parent_started_at,DATETIME,Timestamp when the parent call started. Denormalized from calls.started_at.
+analytics,call_child,provider,STRING,The call-center system that handled the call: FLEX (Calls+) or SPOKE. See calls.provider.
 analytics,call_child,scores,JSON,JSON object containing AI-scored quality metrics for this call leg.
 analytics,call_child,started_at,DATETIME,Timestamp when this specific leg started.
 analytics,call_child,status,STRING,"Outcome/status of this call leg (e.g., answered, no-answer, transferred)."
 analytics,call_child,transcription,JSON,JSON object containing the transcription of this call leg.
 analytics,call_child,wait_time,INT64,Seconds the caller waited before this leg was answered.
+analytics,call_missed_team_snapshot,,TABLE,"Materialized missed-call team snapshot. One row per unanswered inbound Calls+ (Flex) queue task and each agent who could have taken it. Team membership is as of the day of the call, from the app's daily roster snapshot: the first snapshot on or after the call date. For teams that route calls to facilities, only team members who manage the call's facility today are included (facility assignments have no history), and when such a call has no facility only the agents it was offered to are included. Agents offered the call are always included. Desk phones have no status and are not included (use call_center_reservations). Timestamps are in facility local time; for calls not tied to a facility, they are in the organization's call-center time zone. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,call_missed_team_snapshot,call_center_task_id,INT64,The unanswered queue task. Joins to call_center_tasks.call_center_task_id.
+analytics,call_missed_team_snapshot,call_id,INT64,The call. Joins to calls.call_id and call_outcomes.call_id.
+analytics,call_missed_team_snapshot,call_missed_team_snapshot_id,STRING,Unique identifier for the row: queue task and agent. Primary key.
+analytics,call_missed_team_snapshot,custom_status_at_queue_end,STRING,"The custom busy status the agent had chosen at that moment, if any."
+analytics,call_missed_team_snapshot,custom_status_at_queue_entry,STRING,"The custom busy status the agent had chosen at that moment (for example Lunch), if any."
+analytics,call_missed_team_snapshot,end_reason_category,STRING,Why the queue task ended. See call_center_tasks.end_reason_category.
+analytics,call_missed_team_snapshot,facility_id,STRING,The facility the call was for. Joins to facilities.facility_id.
+analytics,call_missed_team_snapshot,facility_name,STRING,The facility name. Denormalized.
+analytics,call_missed_team_snapshot,manager_id,STRING,The agent. Joins to managers.manager_id.
+analytics,call_missed_team_snapshot,manager_name,STRING,The agent's name. Denormalized.
+analytics,call_missed_team_snapshot,offer_outcome,STRING,What happened to the agent's latest offer (see call_center_reservations.offer_outcome). NULL when not offered.
+analytics,call_missed_team_snapshot,offers_count,INT64,Number of times the call rang this agent.
+analytics,call_missed_team_snapshot,org_id,STRING,The organization identifier. Common filter field.
+analytics,call_missed_team_snapshot,queue_ended_at,DATETIME,"Timestamp when the call left the queue, in facility local time."
+analytics,call_missed_team_snapshot,queue_entered_at,DATETIME,"Timestamp when the call entered the queue, in facility local time."
+analytics,call_missed_team_snapshot,status_at_queue_end,STRING,"The agent's status category when the call left the queue, with the same values as status_at_queue_entry."
+analytics,call_missed_team_snapshot,status_at_queue_entry,STRING,"The agent's status category when the call entered the queue (see call_agent_status_log.status_category): AVAILABLE, RINGING, ON_A_CALL, WRAP_UP, BUSY, UNAVAILABLE, OFFLINE or OTHER. NULL when the agent had no status recorded yet."
+analytics,call_missed_team_snapshot,status_name_at_queue_end,STRING,Readable form of that status.
+analytics,call_missed_team_snapshot,status_name_at_queue_entry,STRING,Readable form of that status.
+analytics,call_missed_team_snapshot,team_id,INT64,The team the call was queued for. See call_center_tasks.team_id.
+analytics,call_missed_team_snapshot,team_name,STRING,The team's name. Denormalized.
+analytics,call_missed_team_snapshot,team_roster_date,DATE,The date of the daily roster snapshot used for was_team_member: the first snapshot on or after the call's date (US Eastern). The snapshot is taken at the end of that day. NULL when no snapshot has been taken since the call and today's roster was used. See call_center_team_members.
+analytics,call_missed_team_snapshot,was_offered,BOOL,TRUE when the call rang this agent.
+analytics,call_missed_team_snapshot,was_team_member,BOOL,"TRUE when the agent was on the team's roster for the day of the call (see team_roster_date) and, for a team that routes calls to facilities, manages the call's facility today. FALSE for an agent who was offered the call without being on that roster."
+analytics,call_outcomes,,TABLE,"Materialized call-outcomes table. One row per inbound Calls+ (Flex) call, with one normalized answer to: was the call handled, by whom, and if not, why not. Combines the call, its call-tree run, its queue tasks and offers, and its call legs. outcome replaces calls.status for reporting: calls.status marks some callers who paid by phone and then hung up as ABANDONED, and cannot tell why a call was missed. Built to be reused by reporting (for example answer rate, abandon rate and missed reasons by facility, team or hour). Spoke calls are not included. Timestamps are in facility local time; for calls not tied to a facility, they are in the organization's call-center time zone. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,call_outcomes,agents_offered_count,INT64,Number of different agents (people) the call was offered to. Desk phones are not counted.
+analytics,call_outcomes,answered_at,DATETIME,"Timestamp when an agent or desk phone accepted the call, in facility local time."
+analytics,call_outcomes,answered_by_manager_id,STRING,The agent who answered. Joins to managers.manager_id. NULL unless answered_by_type is AGENT.
+analytics,call_outcomes,answered_by_manager_name,STRING,That agent's name. Denormalized.
+analytics,call_outcomes,answered_by_team_name,STRING,The team whose queue the call was answered from.
+analytics,call_outcomes,answered_by_type,STRING,"Who handled the call: AGENT, DESK_PHONE (a facility desk phone; see facility_id), AI, FORWARD (a forwarded outside number), IVR_PAYMENT, or UNKNOWN for the rare offer to a worker that is neither an agent nor a desk phone. NULL when not handled."
+analytics,call_outcomes,call_duration_seconds,INT64,Seconds from the call starting to ending.
+analytics,call_outcomes,call_id,INT64,The call. Primary key. Joins to calls.call_id.
+analytics,call_outcomes,call_status,STRING,"The call status Calls+ records (calls.status), kept for comparison. Use outcome instead. Calls+ records ABANDONED only from 2026-10-22; earlier hang-ups show as UNANSWERED."
+analytics,call_outcomes,call_tree_id,INT64,The call tree. Joins to call_trees.call_tree_id.
+analytics,call_outcomes,call_tree_last_node_type,STRING,Type of the node the call was at when it left the call tree.
+analytics,call_outcomes,call_tree_name,STRING,The call tree's current name. Denormalized.
+analytics,call_outcomes,call_tree_run_id,INT64,The call-tree run. Joins to call_tree_runs.call_tree_run_id. NULL when the call did not go through a call tree.
+analytics,call_outcomes,ended_at,DATETIME,"Timestamp when the call ended, in facility local time."
+analytics,call_outcomes,facility_id,STRING,The facility the call was for. Joins to facilities.facility_id. NULL for calls not tied to a facility.
+analytics,call_outcomes,facility_name,STRING,The facility name. Denormalized.
+analytics,call_outcomes,is_abandoned,BOOL,TRUE when outcome is ABANDONED.
+analytics,call_outcomes,last_team_name,STRING,The last team the call was queued for.
+analytics,call_outcomes,menu_path,STRING,"The menu options the caller chose, as text. See call_tree_runs.menu_path."
+analytics,call_outcomes,missed_reason,STRING,"Why nobody answered, for VOICEMAIL, ABANDONED and MISSED. From the last queue, if the call reached one: CALLER_CHOSE_VOICEMAIL, CALLER_HUNG_UP_WHILE_RINGING (someone was ringing), CALLER_HUNG_UP_IN_QUEUE (no one was ringing), NO_AGENT_AVAILABLE (never offered to anyone), AGENT_DECLINED (every offer rejected) or RANG_NO_ANSWER; the two hang-up reasons are ABANDONED within 5 seconds of reaching the team, MISSED otherwise. If not: PAYMENT_FAILED (declined, too many tries or a system error), HUNG_UP_IN_PAYMENT, AFTER_HOURS (took a schedule's outside-hours branch), SYSTEM_ERROR (the call-tree run failed), HUNG_UP_IN_MENU, HUNG_UP_IN_CALL_TREE, ENDED_IN_CALL_TREE (ended without routing) or NO_ROUTING_RECORD (no call-tree run or queue task, for example some forwarded calls). Call-tree hang-ups come from the call-tree run, because calls.status only records ABANDONED from 2026-10-22."
+analytics,call_outcomes,offers_count,INT64,"Number of times the call was offered to an agent or desk phone, across all teams."
+analytics,call_outcomes,org_id,STRING,The organization identifier. Common filter field.
+analytics,call_outcomes,outcome,STRING,"What happened to the call, assigned in this order: SPAM (rare; Calls+ doesn't store calls it rejects as spam); ANSWERED (an agent, desk phone, AI agent or forwarded number answered); HANDLED_BY_IVR (the phone payment succeeded or is processing, or the caller was told autopay is set up or nothing is due); VOICEMAIL; PAYMENT_RESULT_UNKNOWN (ended in the payment flow with no recorded result, most likely a hang-up before the payment leg began; excluded from abandon counts); IN_PROGRESS; ABANDONED (hung up before reaching a team or within 5 seconds of reaching one, or failed to pay and went no further); MISSED (a team could have answered and didn't: the queue timed out, offers rang out, or the caller waited over 5 seconds before hanging up). See missed_reason. Before 2026-10-22, queue hang-ups use the last queue's wait. A caller whose payment succeeded is never ABANDONED."
+analytics,call_outcomes,payment_outcome,STRING,"How the phone payment ended, from call_tree_runs.payment_outcome (for example SUCCESS, DECLINED, CALLER_HUNG_UP or NO_RESULT). NULL when the call did not reach it."
+analytics,call_outcomes,seconds_in_ivr,INT64,"Seconds from entering the call tree to joining the first queue, or to leaving the tree when no queue was reached."
+analytics,call_outcomes,seconds_in_queue,INT64,"Seconds from joining the first queue until answered, or until the last queue ended when unanswered."
+analytics,call_outcomes,seconds_to_answer,INT64,Seconds from the call starting until an agent or desk phone accepted it.
+analytics,call_outcomes,started_at,DATETIME,"Timestamp when the call started, in facility local time."
+analytics,call_outcomes,tasks_count,INT64,Number of queue tasks: how many teams the call was queued for.
+analytics,call_outcomes,teams_rung,STRING,"The teams the call was queued for, in order (for example '[Calls] Location > [Calls] CSC Service')."
+analytics,call_tree_menu_options,,TABLE,"Materialized call-tree menu options table. One row per call-tree version, menu and key: what pressing each key in each menu does. Calls+ stores only the digit for a menu key, so each option is labelled by where it leads: the routing workflow's name for an agent handoff (for example CSC Sales), else the destination node's note, else the destination node type (for example Voicemail). Includes options no caller pressed. Use it to decode call_tree_steps.menu_digit_pressed or to list a tree's menus. Labels come from the version the call ran on, so later edits to a tree do not relabel past calls. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,call_tree_menu_options,call_tree_id,INT64,The call tree. Joins to call_trees.call_tree_id.
+analytics,call_tree_menu_options,call_tree_menu_option_id,STRING,"Unique identifier for the option: tree, version, menu node and key. Primary key."
+analytics,call_tree_menu_options,call_tree_name,STRING,The call tree's current name. Denormalized.
+analytics,call_tree_menu_options,call_tree_version,INT64,"The tree version this option belongs to. Join to call_tree_steps on call_tree_id, call_tree_version, menu_node_id = node_id and digit = menu_digit_pressed."
+analytics,call_tree_menu_options,destination_node_id,STRING,The node the call moves to when this key is pressed.
+analytics,call_tree_menu_options,destination_node_type,STRING,"The destination node's type: MENU, CONDITION, SCHEDULE, AGENT_HANDOFF, PAYMENT, VOICEMAIL, PLAY_AUDIO, FORWARD, AI_AGENT, END, or OTHER for a node type the mapping does not recognize."
+analytics,call_tree_menu_options,digit,STRING,The key a caller presses for this option (for example 1).
+analytics,call_tree_menu_options,is_current_version,BOOL,TRUE when this option belongs to the tree's current version.
+analytics,call_tree_menu_options,menu_label,STRING,The menu's note as written in Calls+ (for example Tenant IVR). 'Menu' when the menu has no note.
+analytics,call_tree_menu_options,menu_node_id,STRING,The menu node this key belongs to. Joins to call_tree_steps.node_id.
+analytics,call_tree_menu_options,option_label,STRING,"What the option does, labelled by its destination: the routing workflow's name for an agent handoff, else the destination node's note, else the destination node type (for example Voicemail). When the key leads to a schedule check with no note, the label is the destination of the schedule's within-schedule branch (what the key does during open hours)."
+analytics,call_tree_menu_options,org_id,STRING,The organization identifier. Common filter field.
+analytics,call_tree_runs,,TABLE,"Materialized call-tree runs table. One row per time a call went through a Calls+ (Flex) call tree (the IVR): how long it took, the menu choices the caller made, whether it reached a queue, voicemail or the phone payment flow, how the payment ended, and where the call was when it left the tree. Built from call_tree_steps. status is the run status Calls+ records; it marks callers who paid by phone and then hung up as ABANDONED, so use call_outcomes for whether a call was handled. Timestamps are in facility local time; for calls not tied to a facility, they are in the organization's call-center time zone. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,call_tree_runs,call_id,INT64,The call. Joins to calls.call_id and call_outcomes.call_id.
+analytics,call_tree_runs,call_tree_id,INT64,The call tree. Joins to call_trees.call_tree_id.
+analytics,call_tree_runs,call_tree_name,STRING,The call tree's current name. Denormalized.
+analytics,call_tree_runs,call_tree_run_id,INT64,Unique identifier for the run. Primary key. Joins to call_tree_steps.call_tree_run_id.
+analytics,call_tree_runs,call_tree_version,INT64,The tree version the call ran on.
+analytics,call_tree_runs,duration_seconds,INT64,"Seconds from entering the tree to leaving its last step. Includes time waiting in a queue, because a queue is a step of the tree."
+analytics,call_tree_runs,ended_at,DATETIME,"Timestamp when the call left its last step, in facility local time."
+analytics,call_tree_runs,facility_id,STRING,The facility the call was for. Joins to facilities.facility_id. NULL for calls not tied to a facility.
+analytics,call_tree_runs,facility_name,STRING,The facility name. Denormalized.
+analytics,call_tree_runs,has_error,BOOL,TRUE when Calls+ logged an error on the run or one of its steps. The error text is not exposed.
+analytics,call_tree_runs,last_node_label,STRING,Readable name of that node.
+analytics,call_tree_runs,last_node_type,STRING,Type of the node the call was at when it left the tree (for example MENU or AGENT_HANDOFF).
+analytics,call_tree_runs,left_queue_for_offer,BOOL,TRUE when Calls+ recorded that the call left a queue to be offered elsewhere.
+analytics,call_tree_runs,menu_digits,STRING,"The keys the caller pressed, in order (for example 21). NULL when no key was pressed."
+analytics,call_tree_runs,menu_path,STRING,"The menu options the caller chose, in order, as text (for example 'Tenant IVR 2 > Payment'): each option is labelled as in call_tree_menu_options.option_label. NULL when no key was pressed."
+analytics,call_tree_runs,menu_retries,INT64,Number of times a menu was replayed because the caller pressed nothing or an invalid key.
+analytics,call_tree_runs,org_id,STRING,The organization identifier. Common filter field.
+analytics,call_tree_runs,payment_attempted,BOOL,TRUE when the call reached the phone payment flow.
+analytics,call_tree_runs,payment_outcome,STRING,"How the phone payment ended. From the payment leg's recorded result when there is one: SUCCESS, PROCESSING (submitted, not yet confirmed), AUTOPAY_ON_FILE (the caller was told autopay is already set up), NOTHING_DUE, DECLINED (the card was declined; the processor's reason is not exposed), TOO_MANY_FAILED_ATTEMPTS, CALLER_HUNG_UP, CALLER_EXITED (the caller pressed * to leave the payment flow), SYSTEM_ERROR or NOT_CONNECTED. Otherwise from the call tree: SUCCESS or FAILURE (the branch taken after the payment step), NOTHING_DUE, or NO_RESULT (the call ended inside the payment flow and nothing recorded a result). NULL when the call did not reach the payment flow. Card details are taken by a separate payment flow and are never recorded here."
+analytics,call_tree_runs,payment_outcome_source,STRING,Where payment_outcome came from: PAYMENT_LEG (the payment leg's recorded result) or CALL_TREE (the branch the call tree took). NULL when no payment was attempted.
+analytics,call_tree_runs,payment_transaction_id,INT64,"The payment transaction recorded for the call's phone payment. Calls+ does not yet record it for phone (IVR) payments, so it is NULL today."
+analytics,call_tree_runs,queue_task_count,INT64,Number of queue tasks the run created. A call that rolls from one team to another creates several. See call_center_tasks.
+analytics,call_tree_runs,reached_agent_handoff,BOOL,TRUE when the call reached a node that queues it for a team.
+analytics,call_tree_runs,reached_ai_agent,BOOL,TRUE when the call reached an AI agent node.
+analytics,call_tree_runs,reached_forward,BOOL,TRUE when the call reached a node that forwards it to an outside number.
+analytics,call_tree_runs,reached_voicemail,BOOL,TRUE when the call reached a voicemail node.
+analytics,call_tree_runs,rescued_from_queue,BOOL,TRUE when Calls+ recorded that a call waiting in a queue was picked up by another route.
+analytics,call_tree_runs,started_at,DATETIME,"Timestamp when the call entered the call tree, in facility local time."
+analytics,call_tree_runs,status,STRING,"The run status Calls+ records: COMPLETED (the tree reached an end), ABANDONED (the caller hung up inside the tree), RUNNING (in progress) or FAILED. Callers who pay by phone and then hang up are recorded as ABANDONED; use call_outcomes.outcome to judge whether the call was handled."
+analytics,call_tree_runs,step_count,INT64,Number of steps the call took. See call_tree_steps.
+analytics,call_tree_runs,took_outside_hours_branch,BOOL,"TRUE when the call took the outside-schedule branch of a schedule node that checks call-center hours (PHONE_SUPPORT) or facility office hours (OFFICE_HOURS). This does not by itself mean nobody could answer: a tree can send calls outside one schedule to another team (for example from a facility to the call center). Schedule nodes with a custom schedule are not counted, because their schedule can mean open or closed."
+analytics,call_tree_runs,voicemail_recording_reached,BOOL,TRUE when the caller reached the point of recording a voicemail.
+analytics,call_tree_steps,,TABLE,"Materialized call-tree steps table. One row per step a call took through a Calls+ (Flex) call tree: the timeline behind each IVR run. Shows which node the call was at, when it entered and left, the key the caller pressed at a menu and what that key meant, and which branch the call took next (for example Within schedule, Pressed 2, No answer, Payment succeeded). Agent-handoff steps link to the queue task they created. Step input and output are free-form in the source, so only the menu key pressed and the AI agent route are exposed; no other payload is passed through. Timestamps are in facility local time; for calls not tied to a facility, they are in the organization's call-center time zone. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,call_tree_steps,ai_route,STRING,"For AI agent steps, the route the AI agent chose: SALES, OPERATIONS or DEFAULT."
+analytics,call_tree_steps,branch_label,STRING,"Readable form of branch_taken (for example Pressed 2, Within schedule, Payment failed)."
+analytics,call_tree_steps,branch_taken,STRING,"The branch the call took from this node to the next step: KEY_<digit> for a menu key, WITHIN or OUTSIDE for a schedule, YES or NO for a condition, NO_ANSWER or OFFER_ACCEPTED for an agent handoff, SUCCESS or FAILURE for a payment, TIMEOUT (nothing pressed) or DEFAULT (invalid key) for a menu, or an AI agent route (SALES, OPERATIONS, DEFAULT); OTHER for a connection the mapping does not recognize. NULL on the last step and when the next step is the same node (for example a menu's prompt step)."
+analytics,call_tree_steps,call_center_task_id,INT64,"For the first step of an agent-handoff visit, the queue task it created. Joins to call_center_tasks.call_center_task_id."
+analytics,call_tree_steps,call_id,INT64,The call. Joins to calls.call_id.
+analytics,call_tree_steps,call_tree_id,INT64,The call tree. Joins to call_trees.call_tree_id.
+analytics,call_tree_steps,call_tree_run_id,INT64,The run this step belongs to. Joins to call_tree_runs.call_tree_run_id.
+analytics,call_tree_steps,call_tree_step_id,STRING,Unique identifier for the step: run id and step number. Primary key.
+analytics,call_tree_steps,call_tree_version,INT64,The tree version the call ran on.
+analytics,call_tree_steps,duration_seconds,FLOAT64,"Seconds spent on this step, to the millisecond. A menu's answer step is near zero; the time the caller spent listening is on the step before it."
+analytics,call_tree_steps,entered_at,DATETIME,"Timestamp when the call reached this step, in facility local time."
+analytics,call_tree_steps,exited_at,DATETIME,"Timestamp when the call left this step, in facility local time."
+analytics,call_tree_steps,has_error,BOOL,TRUE when Calls+ logged an error on this step. The error text is not exposed.
+analytics,call_tree_steps,is_last_step,BOOL,TRUE on the run's last step: where the call was when it left the call tree.
+analytics,call_tree_steps,menu_digit_pressed,STRING,"The key the caller pressed, on a menu's answer step (for example 2). NULL on other steps and when nothing was pressed."
+analytics,call_tree_steps,menu_option_label,STRING,"What the pressed key means, from call_tree_menu_options.option_label (for example CSC Service). NULL when no key was pressed or the key is not a menu option."
+analytics,call_tree_steps,next_node_id,STRING,The node of the next step. NULL on the last step.
+analytics,call_tree_steps,node_id,STRING,The tree node the call was at. A node visited more than once appears on several steps; a menu logs one step when it plays and another when the caller answers.
+analytics,call_tree_steps,node_label,STRING,"Readable name for the node: the routing workflow's name for an agent handoff, else the node's note as written in Calls+, else the node type."
+analytics,call_tree_steps,node_type,STRING,"The node's type: MENU, CONDITION, SCHEDULE, AGENT_HANDOFF, PAYMENT, VOICEMAIL, PLAY_AUDIO, FORWARD, AI_AGENT, END, or OTHER for a node type the mapping does not recognize."
+analytics,call_tree_steps,org_id,STRING,The organization identifier. Common filter field.
+analytics,call_tree_steps,schedule_type,STRING,"For schedule nodes, the schedule they check: PHONE_SUPPORT (the call-center hours), OFFICE_HOURS (the facility's office hours), or NULL for a custom schedule defined on the node."
+analytics,call_tree_steps,step_number,INT64,"Order of the step within the run, starting at 1."
+analytics,call_trees,,TABLE,"Materialized call-trees table. One row per Calls+ (Flex) call tree: the IVR flow an organization builds to answer and route inbound calls. Shows the tree's current name, status and version. Join call_tree_runs, call_tree_steps and call_tree_menu_options on call_tree_id. Timestamps are in the tree's default time zone, else the organization's call-center time zone. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,call_trees,call_tree_id,INT64,"Unique identifier for the call tree. Primary key. Joins to call_tree_runs, call_tree_steps and call_tree_menu_options."
+analytics,call_trees,call_tree_name,STRING,"The call tree's current name, as set in Calls+."
+analytics,call_trees,created_at,DATETIME,"Timestamp when the tree was created, in the tree's default time zone."
+analytics,call_trees,current_version,INT64,The tree's current version number. Each published edit increments it; past calls keep the version they ran on (call_tree_runs.call_tree_version).
+analytics,call_trees,default_time_zone,STRING,"The tree's default time zone, used by its schedule nodes when no other time zone applies."
+analytics,call_trees,node_count,INT64,"Number of nodes (menus, schedules, handoffs, and so on) in the current version."
+analytics,call_trees,org_id,STRING,The organization identifier. Common filter field.
+analytics,call_trees,status,STRING,The call tree's current status as set in Calls+ (for example ACTIVE or DRAFT).
+analytics,call_trees,updated_at,DATETIME,"Timestamp when the tree was last changed, in the tree's default time zone."
 analytics,calls,,TABLE,"Materialized calls table. Contains one row per inbound or outbound phone call, enriched with facility and organisation context. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,calls,ai_agent_status,STRING,"Whether the AI agent handled the call on its own, using the app's rule: RESOLVED when every leg of the call is the AI agent or a payment leg, TRANSFERRED when a person was also on the call, NULL when the call never reached the AI agent. See call_child.agent_type and ai_call_outcomes for detail."
 analytics,calls,call_id,INT64,Unique identifier for the call.
+analytics,calls,call_type,STRING,"The call's type as the app records it: SPAM (someone marked the call as spam), PAYMENT (the caller chose to pay by phone; not used for Calls+ calls, whose payments are in call_child and call_tree_steps) or NULL for an ordinary call."
 analytics,calls,caller_phone,STRING,The phone number of the caller.
 analytics,calls,campaign_label,STRING,"Name of the marketing (tracking) number the call came in on, captured when the call was received. NULL when the call did not come through a named marketing number. See marketing_numbers."
 analytics,calls,communication_direction,STRING,Whether the call is inbound or outbound.
 analytics,calls,created_at,DATETIME,Timestamp when the call record was created in the system.
 analytics,calls,ended_at,DATETIME,Timestamp when the call ended.
+analytics,calls,ended_by,STRING,"Who ended the call, as recorded by the phone system: CUSTOMER, AGENT, AI_AGENT, SYSTEM, FORWARDED or UNKNOWN. Recorded from 2026-11-12; NULL for earlier calls."
 analytics,calls,facility_id,STRING,The facility associated with this call. Joins to facilities.facility_id.
 analytics,calls,facility_name,STRING,The facility name. Denormalized from facilities.
+analytics,calls,follow_up_call_id,INT64,"The call that returned this call, when one is linked. Joins to calls.call_id. Recorded for both Spoke and Calls+ calls."
+analytics,calls,follow_up_manager_id,STRING,"The agent recorded as having followed up the call, when there is one. Joins to managers.manager_id."
+analytics,calls,follow_up_manager_name,STRING,That agent's name. Denormalized.
 analytics,calls,forwarded_from,STRING,"The phone number the call was forwarded from, if applicable."
-analytics,calls,option_selected_type,STRING,"The IVR menu option the caller selected (e.g., new_rental, existing_tenant, pay_bill)."
+analytics,calls,has_follow_up,BOOL,TRUE when the call has been returned or followed up: a callback call is linked to it (follow_up_call_id) or someone marked it as followed up (follow_up_manager_id). Same rule as the app's RETURNED categories.
+analytics,calls,is_spam,BOOL,"TRUE when someone marked the call as spam (call_type = SPAM). The app leaves these calls out of its call analytics; filter on NOT is_spam to match. Only Spoke calls can be marked: Calls+ rejects spam calls before they are recorded, so Calls+ data never contains them and nothing shows how many were blocked."
+analytics,calls,option_selected_type,STRING,"The fixed IVR menu category the caller selected under Spoke (TEAM_SALES, TEAM_OPERATIONS or PAYMENT). Calls+ (Flex) menus are configurable and do not write this column, so it is NULL for every Flex call; use call_tree_runs.menu_path or call_tree_steps.menu_option_label instead."
 analytics,calls,org_id,STRING,The organization identifier. Common filter field.
 analytics,calls,outcomes,STRING,"Pipe-delimited list of outcome tags for the call, sorted alphabetically (e.g., autopay_enabled|payment_executed). A call can have several outcomes. NULL when none are tagged."
+analytics,calls,provider,STRING,The call-center system that handled the call: FLEX (Calls+) or SPOKE. NULL for organizations with no call-center provider. An organization's calls before it moved to Calls+ stay SPOKE. See stg_phone_call_providers for the rule.
 analytics,calls,purpose,STRING,"Disposition purpose tag for the call (e.g., sales_call, existing_customer_service_call). One value per call; NULL when the call has not been tagged. Populated from both manual and AI tagging."
 analytics,calls,recipient_phone,STRING,The phone number that was dialed (the facility's tracking number).
 analytics,calls,started_at,DATETIME,Timestamp when the call started.
-analytics,calls,status,STRING,"Overall status/outcome of the call (e.g., completed, missed, voicemail)."
+analytics,calls,status,STRING,"The call's status as the phone system records it: ANSWERED, UNANSWERED, VOICEMAIL, ABANDONED (Calls+ inbound calls from 2026-10-22, when the caller hung up before reaching anyone; earlier Calls+ hang-ups and all Spoke ones are UNANSWERED) or NEW (still in progress, or never updated). Spam calls keep their status; filter them with is_spam. For Calls+ calls, call_outcomes.outcome is a more detailed outcome."
+analytics,calls,status_category,STRING,"The call's outcome category exactly as the app's call list shows it: SPAM; for inbound calls INBOUND_ANSWERED, MISSED_RETURNED, MISSED_NOT_RETURNED, ABANDONED, VOICEMAIL_RETURNED or VOICEMAIL_NOT_RETURNED; for outbound calls OUTBOUND_ANSWERED or OUTBOUND_NO_ANSWER. RETURNED means has_follow_up is TRUE. NULL for NEW calls and outbound voicemails, which the app does not categorize."
 analytics,calls,summary,STRING,"AI-generated summary of the call, written when the app scores the call from its transcript. NULL when no summary was produced (e.g., unanswered or untranscribed calls)."
 analytics,calls,support_phone,STRING,The support/tracking phone number this call was routed through.
 analytics,calls,topics,STRING,"Pipe-delimited list of topic tags for the call, sorted alphabetically (e.g., autopay|payment). A call can have several topics. NULL when none are tagged."
@@ -459,14 +676,22 @@ analytics,facility_schedules,schedule_id,INT64,"The schedule's identifier. Toget
 analytics,facility_schedules,schedule_name,STRING,The schedule's name as shown in the app (for example Office hours or Gate hours).
 analytics,facility_schedules,updated_at,DATETIME,"Timestamp when the schedule was last changed, in facility local time."
 analytics,ga_events,,TABLE,"Incremental GA4 event table. One row per event, attributed to an organisation via storefront key (preferred) or website hostname (legacy fallback). Includes session, device, geo, traffic source, and ecommerce fields. Reprocesses a rolling 7-day window on each incremental run to catch late-arriving GA4 records. Partitioned by event_date. Row-level security enforced via a BigQuery Row Access Policy on org_id."
+analytics,ga_events,captured_lead_id,STRING,"The lead created by this event, for lead-capture events. Joins to leads.lead_id. NULL otherwise, and blanked when the lead belongs to another organization."
+analytics,ga_events,component,STRING,"The storefront component that sent the event (e.g., CubbyFacility). NULL for events not sent by a storefront component."
+analytics,ga_events,device_browser,STRING,"Browser the visitor used (e.g., Chrome, Safari)."
 analytics,ga_events,device_category,STRING,"Device type used by the visitor (e.g., desktop, mobile, tablet)."
+analytics,ga_events,device_operating_system,STRING,"Operating system of the visitor's device (e.g., iOS, Windows)."
 analytics,ga_events,ecommerce_purchase_revenue,FLOAT64,"Revenue amount recorded with a purchase event, if applicable."
 analytics,ga_events,ecommerce_transaction_id,STRING,"Ecommerce transaction ID associated with a purchase event, if applicable."
+analytics,ga_events,engagement_time_msec,INT64,Milliseconds the page was in the foreground since the previous event. NULL on events that don't report it.
 analytics,ga_events,event_date,DATE,The date the GA event occurred.
 analytics,ga_events,event_name,STRING,"The GA4 event name (e.g., page_view, purchase, begin_checkout)."
 analytics,ga_events,event_timestamp,INT64,Microsecond-precision timestamp of the event from GA4.
+analytics,ga_events,facility_id,STRING,"The facility the event is about. Joins to facilities.facility_id. From the event's facility page, or else the facility of the first unit type in the event (also used when a storefront gives the same slug to two facilities). NULL for events not about one facility, and blanked when it belongs to another organization."
 analytics,ga_events,ga_event_id,STRING,Unique identifier for the Google Analytics event. Primary key.
 analytics,ga_events,ga_session_id,INT64,The GA4 session ID. Joins to customer_touches.ga_session and leads.ga_session_id.
+analytics,ga_events,ga_session_number,INT64,"How many sessions this browser has had, counting this one (1 = first visit)."
+analytics,ga_events,gclid,STRING,Google Click ID collected on this event when the visit came from a Google Ads click. Joins to customer_touches.gclid.
 analytics,ga_events,geo_city,STRING,City inferred from the visitor's IP address.
 analytics,ga_events,geo_continent,STRING,Continent inferred from the visitor's IP address.
 analytics,ga_events,geo_country,STRING,Country inferred from the visitor's IP address.
@@ -474,9 +699,25 @@ analytics,ga_events,geo_metro,STRING,Metro area inferred from the visitor's IP a
 analytics,ga_events,geo_region,STRING,Region/state inferred from the visitor's IP address.
 analytics,ga_events,hostname,STRING,The website hostname where the event was fired.
 analytics,ga_events,org_id,STRING,Links GA events to a specific operator/organization. Common filter field.
+analytics,ga_events,page_location,STRING,"URL of the page the event happened on, without its query string or #fragment (cut at the first ? or #), because query strings can carry visitors' contact details. UTM values are in the utm_* columns and the Google Ads click ID is in gclid."
+analytics,ga_events,page_referrer,STRING,"URL of the previous page, without its query string or #fragment. NULL when the browser sent no referrer."
+analytics,ga_events,page_title,STRING,Title of the page the event happened on.
+analytics,ga_events,pg_id,STRING,"The first unit type in the event's items, for unit-type events such as view_item and add_to_cart. Joins to pricing_group.pg_id. Events can list several unit types; only the first is kept. NULL otherwise, and blanked when it belongs to another organization."
+analytics,ga_events,session_campaign_name,STRING,Campaign of the session's last non-direct click. NULL before GA4 added this field in mid-2024.
+analytics,ga_events,session_default_channel_group,STRING,"GA4's default channel group for the session (e.g., Paid Search, Organic Search, Direct). NULL before GA4 added this field in mid-2024."
+analytics,ga_events,session_engaged,BOOL,"Whether GA4 counts the session as engaged (lasted over 10 seconds, had a conversion, or had 2+ page views) as of this event."
+analytics,ga_events,session_medium,STRING,"Medium of the session's last non-direct click (e.g., cpc, organic). NULL before GA4 added this field in mid-2024."
+analytics,ga_events,session_source,STRING,"Source of the session's last non-direct click (e.g., google, facebook), from session_traffic_source_last_click. Use this for session attribution; traffic_source_source is the visitor's first-ever source. NULL before GA4 added this field in mid-2024."
 analytics,ga_events,traffic_source_medium,STRING,"Traffic medium (e.g., cpc, organic, email)."
 analytics,ga_events,traffic_source_name,STRING,Campaign name (equivalent to UTM campaign).
 analytics,ga_events,traffic_source_source,STRING,"Traffic source (e.g., google, facebook, email)."
+analytics,ga_events,user_first_touch_timestamp,INT64,Microsecond timestamp of this browser's first visit to any site in Cubby's GA4 property.
+analytics,ga_events,user_pseudo_id,STRING,"GA4's anonymous ID for the browser (user_pseudo_id in the GA4 export). Use org_id + user_pseudo_id + ga_session_id as the session key: ga_session_id alone is a session start timestamp and is not unique across visitors. Comes from Cubby's GA4 property only, not from a partner website's own Google Analytics."
+analytics,ga_events,utm_campaign,STRING,"utm_campaign from the page URL, set only on the event where GA4 collected the campaign parameters (usually the landing page view). See utm_source."
+analytics,ga_events,utm_content,STRING,"utm_content from the page URL, set only on the event where GA4 collected the campaign parameters (usually the landing page view). See utm_source."
+analytics,ga_events,utm_medium,STRING,"utm_medium from the page URL, set only on the event where GA4 collected the campaign parameters (usually the landing page view). See utm_source."
+analytics,ga_events,utm_source,STRING,"utm_source from the page URL, set only on the event where GA4 collected the campaign parameters (usually the session's landing page view); later events in the same session are NULL. To attribute every event, take the non-NULL value per org_id + user_pseudo_id + ga_session_id, or use the session_* columns."
+analytics,ga_events,utm_term,STRING,"utm_term from the page URL, set only on the event where GA4 collected the campaign parameters (usually the landing page view). See utm_source."
 analytics,insurance_coverage_changes,,TABLE,"Materialized insurance-coverage-changes table. Contains one row per coverage change scheduled on a lease: a new coverage level, a switch to the tenant's own insurance, or opting out. Each change waits until the lease's next rent date, when it is applied and the matching insurance_policies row starts. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
 analytics,insurance_coverage_changes,contact_id,STRING,The tenant on the lease. Joins to contacts.contact_id.
 analytics,insurance_coverage_changes,coverage_change_id,INT64,Unique identifier for the coverage change. Primary key.
@@ -739,7 +980,7 @@ analytics,lien_notices,sent_at,DATETIME,"Timestamp when the notice was sent, or 
 analytics,lien_notices,usps_tracking_number,STRING,"For MAIL notices, the USPS tracking number. NULL until assigned, and for EMAIL and SMS."
 analytics,lien_notices,usps_tracking_url,STRING,"For MAIL notices, a link to the USPS tracking page. NULL until assigned, and for EMAIL and SMS."
 analytics,manager_notes,,TABLE,Materialized manager notes table. Contains one row per manager note. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js.
-analytics,manager_notes,contact_id,STRING,"The contact the note is on. Joins to contacts.contact_id. Most notes are on a contact, and many are also on a lease or lead."
+analytics,manager_notes,contact_id,STRING,"The contact the note is on. Joins to contacts.contact_id. Set only for notes written on a contact (target_type = CONTACT), which is most notes; NULL for lease, lead and other notes, even when that record has a contact."
 analytics,manager_notes,contact_name,STRING,Name of the contact (tenant or lead) the note is on. NULL when the note isn't on a contact.
 analytics,manager_notes,created_at,DATETIME,Timestamp (UTC) when the note was created.
 analytics,manager_notes,delinquency_exemption_id,INT64,The delinquency exemption the note explains. Joins to delinquency_exemptions.delinquency_exemption_id. NULL otherwise.
@@ -753,6 +994,7 @@ analytics,manager_notes,manager_note_id,INT64,Unique identifier of the note. Pri
 analytics,manager_notes,note,STRING,Full text of the note.
 analytics,manager_notes,org_id,STRING,The organization identifier. Common filter field.
 analytics,manager_notes,pg_id,STRING,The unit type the note is on. Joins to pricing_group.pg_id. NULL otherwise.
+analytics,manager_notes,target_type,STRING,"The kind of record the note was written on: CONTACT, LEAD, LEASE, UNIT, UNIT_TYPE, TASK or DELINQUENCY_EXEMPTION. Use this to group notes by type; don't infer it from which ID column is filled in, because a lease note also carries unit_id and facility_id, and a unit note carries facility_id. A delinquency exemption note also links its lease and reads DELINQUENCY_EXEMPTION. NULL only if the note has no link."
 analytics,manager_notes,task_id,STRING,The task the note is on (a task comment). Joins to tasks.task_id. NULL otherwise.
 analytics,manager_notes,unit_id,STRING,"The unit the note is on, or the unit of the lease it's on. Joins to units.unit_id. NULL otherwise."
 analytics,manager_notes,unit_name,STRING,"The unit the note is on, or the unit of the lease it's on. NULL otherwise."
@@ -778,6 +1020,24 @@ analytics,managers,manager_phone,STRING,The manager's phone number.
 analytics,managers,manager_status,STRING,Whether the manager's account is 'active' or 'inactive'. NULL if the status is not recorded.
 analytics,managers,manager_username,STRING,The manager's login username.
 analytics,managers,org_id,STRING,The organization identifier. Common filter field.
+analytics,market_aggregator_reservations,,TABLE,"Materialized table for market aggregator reservations. Contains one row per reservation booked through aggregator marketplace that Cubby received a notification for, linked to the lead it created. Kept separately from leads because a lead can later be deleted, merged or converted, while the aggregator reservation is what is billed against. Renter names, emails and phone numbers are not included; join to leads for the contact. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,market_aggregator_reservations,created_at,DATETIME,"Timestamp when Cubby recorded the reservation, in facility local time."
+analytics,market_aggregator_reservations,depth,NUMERIC,"Depth of the reserved unit in feet, as listed on SpareFoot."
+analytics,market_aggregator_reservations,facility_id,STRING,The facility the unit was reserved at. Joins to facilities.facility_id. NULL when the notification could not be matched to a facility.
+analytics,market_aggregator_reservations,facility_name,STRING,The facility name. Denormalized.
+analytics,market_aggregator_reservations,features,STRING,"The unit features listed on SpareFoot, comma-separated (for example 'Climate Controlled, Interior')."
+analytics,market_aggregator_reservations,lead_id,STRING,The lead Cubby created for the reservation. Joins to leads.lead_id. NULL if the lead has since been deleted.
+analytics,market_aggregator_reservations,move_in_confirm_requested_at,DATETIME,"Timestamp when SpareFoot last asked whether the tenant moved in, in facility local time. NULL if it has not asked."
+analytics,market_aggregator_reservations,move_in_date,DATE,The move-in date the renter chose.
+analytics,market_aggregator_reservations,org_id,STRING,The organization identifier. Common filter field.
+analytics,market_aggregator_reservations,price,NUMERIC,The price listed on SpareFoot for the reserved unit.
+analytics,market_aggregator_reservations,reservation_code,STRING,"SpareFoot's reservation code (for example HQ6TWSKTY), as shown in SpareFoot's reservation emails."
+analytics,market_aggregator_reservations,reserved_at,DATETIME,"Timestamp when the renter booked on SpareFoot, in facility local time."
+analytics,market_aggregator_reservations,sparefoot_reservation_id,INT64,Unique identifier for the reservation in Cubby. Primary key.
+analytics,market_aggregator_reservations,sparefoot_reservation_number,INT64,SpareFoot's numeric reservation id. Usually NULL: only SpareFoot's 'Reservation Has Changed' notification includes it.
+analytics,market_aggregator_reservations,status,STRING,"The latest notification SpareFoot sent about the reservation: RESERVED, CHANGED, AT_RISK or CONFIRMATION_REQUESTED (SpareFoot asked whether the tenant moved in). This is not SpareFoot's own reservation status or its billing decision."
+analytics,market_aggregator_reservations,updated_at,DATETIME,"Timestamp when the reservation was last updated, in facility local time."
+analytics,market_aggregator_reservations,width,NUMERIC,"Width of the reserved unit in feet, as listed on SpareFoot."
 analytics,marketing_numbers,,TABLE,Materialized marketing-numbers table. Contains one row per marketing (external or tracking) phone number and facility it is assigned to; a number with no facility has a single row with NULL facility. Join to calls on calls.forwarded_from = number within the same org_id. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js.
 analytics,marketing_numbers,call_intent,STRING,"How calls to the number are handled (e.g., EXTERNAL, IVR, AI_AGENT, FORWARD, DIRECT_DIAL)."
 analytics,marketing_numbers,created_at,DATETIME,Timestamp (UTC) when the number was added to the system.
@@ -1128,7 +1388,7 @@ analytics,storefront_pricing_groups,image_count,INT64,How many photos the storef
 analytics,storefront_pricing_groups,is_active,INT64,Flag (0/1): the operator has the unit type switched on for this storefront. 1 by default when there are no storefront settings. Does not by itself mean customers can see it; see is_listed.
 analytics,storefront_pricing_groups,is_api_storefront,INT64,Flag (0/1): this is the storefront the External API serves the facility from. A facility on several live storefronts is returned by the API only for the lowest-numbered one; the other storefronts still show the unit type on their own sites.
 analytics,storefront_pricing_groups,is_listed,INT64,"Flag (0/1): the unit type is available on a live storefront (is_active = 1 and is_published = 1). The storefront may still hide it while it has no vacant units, unless the storefront shows occupied unit types; combine with pricing_group.rentable_units."
-analytics,storefront_pricing_groups,is_published,INT64,"Flag (0/1): the storefront is live and the facility is published on it. Does not depend on facilities.is_enabled: the storefront and the External API still show the unit types of a disabled facility."
+analytics,storefront_pricing_groups,is_published,INT64,Flag (0/1): the storefront is live and the facility is published on it. Does not depend on facilities.is_enabled: the storefront and the External API still show the unit types of a disabled facility.
 analytics,storefront_pricing_groups,is_value_pricing_tiers_shown,INT64,Flag (0/1): the storefront offers the value-pricing tiers (see value_pricing_strategy_tiers) at checkout.
 analytics,storefront_pricing_groups,org_id,STRING,The organization identifier. Common filter field.
 analytics,storefront_pricing_groups,pg_id,STRING,The unit type shown. Joins to pricing_group.pg_id.
