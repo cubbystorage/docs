@@ -813,6 +813,10 @@
       <div class="cl-dates">
         <div class="cl-dates-label">Jump to</div>
         <ul>
+          <li><a href="#cl-2026-12-04">December 4, 2026</a></li>
+          <li><a href="#cl-2026-11-30">November 30, 2026</a></li>
+          <li><a href="#cl-2026-11-26">November 26, 2026</a></li>
+          <li><a href="#cl-2026-11-25">November 25, 2026</a></li>
           <li><a href="#cl-2026-11-20">November 20, 2026</a></li>
           <li><a href="#cl-2026-11-19">November 19, 2026</a></li>
           <li><a href="#cl-2026-11-16">November 16, 2026</a></li>
@@ -825,6 +829,88 @@
           <li><a href="#cl-2026-10-23">October 23, 2026</a></li>
         </ul>
       </div>
+
+      <section class="cl-entry" id="cl-2026-12-04">
+        <h2><a href="#cl-2026-12-04">December 4, 2026</a></h2>
+
+        <h3>New columns</h3>
+        <ul>
+          <li><a onclick="filterTable('ga_events')"><code>ga_events</code></a>: 24 GA4 fields, filled for all history back to December 2023.
+            <ul>
+              <li>Identity and joins: <code>user_pseudo_id</code> (GA4&rsquo;s browser ID; use <code>org_id</code> + <code>user_pseudo_id</code> + <code>ga_session_id</code> as a session key, since <code>ga_session_id</code> alone is not unique), <code>user_first_touch_timestamp</code>, <code>gclid</code>, <code>facility_id</code>, <code>pg_id</code>, <code>component</code> and <code>captured_lead_id</code>.</li>
+              <li>Session attribution: <code>session_source</code>, <code>session_medium</code>, <code>session_campaign_name</code> and <code>session_default_channel_group</code> (last click), and <code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>utm_term</code> and <code>utm_content</code>.</li>
+              <li>Page: <code>page_location</code>, <code>page_title</code> and <code>page_referrer</code>.</li>
+              <li>Session and engagement: <code>ga_session_number</code>, <code>session_engaged</code> and <code>engagement_time_msec</code>.</li>
+              <li>Device: <code>device_operating_system</code> and <code>device_browser</code>.</li>
+            </ul>
+          </li>
+        </ul>
+        <p>Things to know about the new columns:</p>
+        <ul>
+          <li><code>page_location</code> and <code>page_referrer</code> are cut at the first <code>?</code> or <code>#</code>, so query strings are not included. Use the <code>utm_*</code> and <code>gclid</code> columns for campaign parameters.</li>
+          <li>GA4 only sets <code>utm_*</code> on the event where it collected them, usually the landing page view. To attribute a whole session, take them from any event in the session.</li>
+          <li>The <code>session_*</code> columns are NULL before mid-2024, when GA4 started recording last-click session attribution.</li>
+          <li><code>pg_id</code> is the first unit type on the event only; many item events list several.</li>
+          <li><code>facility_id</code>, <code>pg_id</code> and <code>captured_lead_id</code> are blank when the record belongs to a different organization than the event.</li>
+        </ul>
+      </section>
+
+      <section class="cl-entry" id="cl-2026-11-30">
+        <h2><a href="#cl-2026-11-30">November 30, 2026</a></h2>
+
+        <h3>New columns</h3>
+        <ul>
+          <li><a onclick="filterTable('manager_notes')"><code>manager_notes</code></a>: <code>target_type</code>, the kind of record the note was written on: CONTACT, LEAD, LEASE, UNIT, UNIT_TYPE, TASK or DELINQUENCY_EXEMPTION. Use it rather than checking which ID columns are filled: a lease note also carries <code>unit_id</code> and <code>facility_id</code>. Notes on a delinquency exemption also link to its lease and read DELINQUENCY_EXEMPTION.</li>
+        </ul>
+
+        <h3>Description changes</h3>
+        <ul>
+          <li><code>manager_notes.contact_id</code> is set on contact notes only. The old description said many notes are also on a lease or lead.</li>
+          <li><code>book_entries.accrual_start</code> and <code>book_entries.accrual_end</code> now explain that <code>accrual_start</code> is the start of the service period and is not limited to the entry date, and give the formula for spreading an entry by day the way the Accrual General Ledger report does.</li>
+        </ul>
+      </section>
+
+      <section class="cl-entry" id="cl-2026-11-26">
+        <h2><a href="#cl-2026-11-26">November 26, 2026</a></h2>
+
+        <h3>Changed</h3>
+        <ul>
+          <li><a onclick="filterTable('ga_events')"><code>ga_events</code></a>: storefront events are now matched to an organization by storefront ID instead of the storefront&rsquo;s API key. A small number of events from two older storefront keys now go to the right organization. This applies to events processed from November 26; older events keep the <code>org_id</code> they had before.</li>
+        </ul>
+      </section>
+
+      <section class="cl-entry" id="cl-2026-11-25">
+        <h2><a href="#cl-2026-11-25">November 25, 2026</a></h2>
+
+        <h3>New tables</h3>
+        <ul>
+          <li><a onclick="filterTable('call_center_team_members')"><code>call_center_team_members</code></a>: one row per day, team and agent, from nightly roster snapshots, plus today&rsquo;s live roster (<code>is_current_roster</code>). Use it to answer who was on a team on a given day, for example to tell a team&rsquo;s own agents from other employees who answered its calls. History starts on November 23, 2026.</li>
+        </ul>
+
+        <h3>New columns</h3>
+        <ul>
+          <li><a onclick="filterTable('calls')"><code>calls</code></a>: columns that follow the same rules as the app&rsquo;s call list, so warehouse counts match the app.
+            <ul>
+              <li><code>status_category</code>: the app&rsquo;s outcome category (SPAM, INBOUND_ANSWERED, MISSED_RETURNED, MISSED_NOT_RETURNED, ABANDONED, VOICEMAIL_RETURNED, VOICEMAIL_NOT_RETURNED, OUTBOUND_ANSWERED or OUTBOUND_NO_ANSWER).</li>
+              <li><code>call_type</code> and <code>is_spam</code>. Only Spoke calls can be spam: Calls+ rejects spam before it is recorded.</li>
+              <li><code>has_follow_up</code>, <code>follow_up_call_id</code>, <code>follow_up_manager_id</code> and <code>follow_up_manager_name</code>: whether the call was returned, the call that returned it, and who marked it followed up.</li>
+              <li><code>ai_agent_status</code>: RESOLVED when only the AI agent (and phone payment) handled the call, TRANSFERRED when a person was also on it, NULL when the AI agent was not involved.</li>
+            </ul>
+          </li>
+          <li><a onclick="filterTable('call_missed_team_snapshot')"><code>call_missed_team_snapshot</code></a>: <code>team_roster_date</code>, the roster snapshot used for the row (NULL means today&rsquo;s roster).</li>
+        </ul>
+
+        <h3>Changed</h3>
+        <ul>
+          <li><a onclick="filterTable('call_missed_team_snapshot')"><code>call_missed_team_snapshot</code></a> now uses the team roster as it was on the day of the call, from the first snapshot on or after that date. Calls before November 23, 2026 use the November 23 roster. Facility assignments for facility-routed teams are still current, not historical.</li>
+          <li><code>call_missed_team_snapshot.is_current_team_member</code> is renamed to <code>was_team_member</code>. Update queries that use the old name.</li>
+        </ul>
+
+        <h3>Description changes</h3>
+        <ul>
+          <li><code>calls.status</code> now lists the values it really contains; the old description listed values such as &ldquo;completed&rdquo; that do not occur.</li>
+        </ul>
+      </section>
 
       <section class="cl-entry" id="cl-2026-11-20">
         <h2><a href="#cl-2026-11-20">November 20, 2026</a></h2>
