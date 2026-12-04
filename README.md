@@ -63,9 +63,17 @@ so the CSV is now committed here instead. To publish a schema change:
 2. Run the `publish-data-dictionary` script. It downloads the sheet with your
    own Google login (one-time setup: `gcloud auth login --enable-gdrive-access`),
    refuses to publish anything missing the `Table_Name`, `Column_Name`,
-   `Data_Type` and `Description` columns, and commits `schema.csv` to `main`
-   with your `gh` login. It does nothing if the CSV hasn't changed;
-   `--dry-run` shows what it would do.
+   `Data_Type` and `Description` columns, and opens a pull request that
+   updates `schema.csv`, using your `gh` login. The PR description lists the
+   tables added or removed. If an earlier run's PR is still open, it updates
+   that PR instead. It does nothing if the CSV hasn't changed; `--dry-run`
+   shows what it would do.
+3. Get the PR approved and merge it: `main` requires one approving review.
+   The page updates a minute or two after the merge.
+
+If gcloud stops downloading the sheet (HTTP 401), sign in again with
+`gcloud auth login --enable-gdrive-access`. A plain `gcloud auth login`
+replaces that login with one that can't read Drive.
 
 The page's CSV parser reads one line per row, so cells must not contain line
 breaks.
