@@ -71,6 +71,11 @@ so the CSV is now committed here instead. To publish a schema change:
 3. Get the PR approved and merge it: `main` requires one approving review.
    The page updates a minute or two after the merge.
 
+To ship a schema update and its change log entry in one PR, push the change
+log branch first, then run `publish-data-dictionary --branch <that branch>`.
+It commits `schema.csv` to that branch instead of opening its own PR. Run
+`git pull` on the branch before pushing anything else to it.
+
 If gcloud stops downloading the sheet (HTTP 401), sign in again with
 `gcloud auth login --enable-gdrive-access`. A plain `gcloud auth login`
 replaces that login with one that can't read Drive.
