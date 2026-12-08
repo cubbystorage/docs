@@ -4333,11 +4333,10 @@ storefront. A visit without one leaves it empty, even a Google Ads click: Google
 UTM parameters. Add <code>utm_medium</code> to your ad URLs to see those leads by marketing source.</p>
 <p>No API endpoint returns the visit. If you have a Cubby BigQuery share, the visit is in your data:</p>
 <ul>
-<li><code>customer_touches</code> has <code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>utm_term</code>, <code>utm_content</code>, <code>gclid</code>, <code>gbraid</code>,
-<code>wbraid</code>, <code>msclkid</code>, <code>referrer_host</code>, <code>landing_page</code>, <code>traffic_source</code>, <code>traffic_medium</code> and <code>channel</code>. Its
-<code>source</code> is the UTM medium, or the lead's <code>source</code> without one</li>
-<li><code>customer_touches</code> also has <code>site_ga_measurement_id</code>, <code>site_ga_client_id</code> and <code>site_ga_session_id</code>, the IDs from
-your own Google Analytics. Join them to your Google Analytics BigQuery export on <code>user_pseudo_id</code> =
+<li><code>customer_touches</code> has <code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>utm_term</code>, <code>utm_content</code>, <code>gclid</code>,
+<code>traffic_source</code>, <code>traffic_medium</code> and <code>channel</code>. Its <code>source</code> is the UTM medium, or the lead's <code>source</code> without one</li>
+<li><code>customer_touches</code> also has <code>site_ga_client_id</code> and <code>site_ga_session_id</code>, the IDs from your own Google Analytics.
+Join them to your Google Analytics BigQuery export, which has the rest of the visit, on <code>user_pseudo_id</code> =
 <code>site_ga_client_id</code> and the <code>ga_session_id</code> event parameter = <code>site_ga_session_id</code>. They do not join to Cubby's
 <code>ga_events</code></li>
 <li><code>leads</code> takes <code>marketing_source</code> from the lead's first touch when Cubby's Google Analytics has no session for it</li>
@@ -7455,7 +7454,7 @@ which can't be refunded in Cubby, or the payment's facility is disabled</li>
 </li>
 <li>
 <ul>
-<li><code>lienStartDate</code> - the date the lien started</li>
+<li><code>lienStartDate</code> - the date the lien started; <code>null</code> for a lien imported from another system</li>
 </ul>
 </li>
 <li>
