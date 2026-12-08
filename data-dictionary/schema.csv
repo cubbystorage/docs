@@ -376,6 +376,17 @@ analytics,calls,summary,STRING,"AI-generated summary of the call, written when t
 analytics,calls,support_phone,STRING,The support/tracking phone number this call was routed through.
 analytics,calls,topics,STRING,"Pipe-delimited list of topic tags for the call, sorted alphabetically (e.g., autopay|payment). A call can have several topics. NULL when none are tagged."
 analytics,calls,updated_at,DATETIME,Timestamp when the call record was last updated.
+analytics,communication_settings,,TABLE,"Materialized automated message settings. Contains one row per facility x setting x channel, as set on the facility's communication settings page: whether each automated email or text is on (e.g., LATE_FEE_NOTICE), and its timing (e.g., PRE_LIEN_NOTICE_DAYS, PAYMENT_DUE_REMINDER_DAYS_AFTER). The template each automated message uses is in facility_message_templates. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,communication_settings,channel,STRING,EMAIL or SMS.
+analytics,communication_settings,days,INT64,"For a timing setting, the number of days (before or after the event, per the setting's name). NULL for other settings."
+analytics,communication_settings,facility_id,STRING,The facility. Joins to facilities.facility_id. The key is facility_id + setting + channel.
+analytics,communication_settings,facility_name,STRING,The facility name. Denormalized.
+analytics,communication_settings,is_enabled,BOOL,"For an on/off setting, whether the message is on. NULL for timing settings and RENT_CHANGE_SCHEDULE."
+analytics,communication_settings,org_id,STRING,The organization identifier. Common filter field.
+analytics,communication_settings,setting,STRING,"The setting. A message type (e.g., LATE_FEE_NOTICE, OVERLOCK_ADDED) or a variant of one (e.g., INVOICE_ON_RENT, RECEIPT_DISABLE_ON_AUTOPAY) turns a message on or off. A name ending in _DAYS, _DAYS_AFTER or _DAYS_BEFORE_... sets when it sends (e.g., PRE_LIEN_NOTICE_DAYS, SECOND_LIEN_NOTICE_DAYS_BEFORE_AUCTION). RENT_CHANGE_SCHEDULE sets when rent change notices go out."
+analytics,communication_settings,snooze_end_date,DATE,"When a manager has paused this message until a date, the date Cubby turns it back on. NULL if not paused."
+analytics,communication_settings,updated_at,DATETIME,Timestamp (UTC) when the setting was last changed.
+analytics,communication_settings,value,STRING,"The setting's value as stored: true or false for an on/off setting, a number of days for a timing setting, and DELAYED, IMMEDIATELY or NONE for RENT_CHANGE_SCHEDULE."
 analytics,contacts,,TABLE,"Materialized contacts table. Contains one row per contact (tenant, lead, or prospect), enriched with first interest. A contact may have multiple leases over time. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
 analytics,contacts,address,STRING,Street address line 1.
 analytics,contacts,address2,STRING,Street address line 2.
@@ -552,6 +563,39 @@ analytics,discounts,upfront_free_months,NUMERIC,"For PAID_UPFRONT discounts, the
 analytics,discounts,upfront_paid_months,NUMERIC,"For PAID_UPFRONT discounts, the number of months the tenant must prepay to qualify. NULL for other discount types."
 analytics,discounts,upfront_strict_full_month,INT64,"For PAID_UPFRONT programs, 1 if the prepayment must cover full calendar months to qualify. NULL otherwise."
 analytics,discounts,usage,STRING,"When the discount can be applied (START_ONLY, ALL)."
+analytics,document_template_addenda,,TABLE,"Materialized lease addendum rules. Contains one row per lease agreement template x addendum template: an ADDENDUM template added to leases signed on that agreement when the rule applies to the tenant (for example a military addendum, or a vehicle addendum for the listed vehicle types). Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,document_template_addenda,addendum_template_id,INT64,The addendum template added. Joins to document_templates.document_template_id.
+analytics,document_template_addenda,addendum_template_name,STRING,The addendum template's name. Denormalized.
+analytics,document_template_addenda,document_template_id,INT64,The lease agreement template the addendum is added to. Joins to document_templates.document_template_id. The key is document_template_id + addendum_template_id.
+analytics,document_template_addenda,org_id,STRING,The organization identifier. Common filter field.
+analytics,document_template_addenda,rule,STRING,When the addendum is added: TENANT_MILITARY_VETERAN (the tenant is marked as military on their contact) or TENANT_STORING_VEHICLE (the tenant is storing one of vehicle_types).
+analytics,document_template_addenda,template_name,STRING,The lease agreement template's name. Denormalized.
+analytics,document_template_addenda,updated_at,DATETIME,Timestamp (UTC) when the rule was last changed.
+analytics,document_template_addenda,vehicle_types,ARRAY<STRING>,"For TENANT_STORING_VEHICLE, the vehicle types the addendum covers (e.g., BOAT, RV, TRAILER). Empty for other rules."
+analytics,document_template_assignments,,TABLE,"Materialized document template assignments. Contains one row per facility x category x format (FACILITY) or unit type x category (PRICING_GROUP): the document template Cubby uses there. Notices, invoices, receipts, quotes and the coverage agreement are set per facility; the lease agreement is set per unit type. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,document_template_assignments,assigned_to,STRING,FACILITY (the template the facility uses for the category and format) or PRICING_GROUP (the lease agreement for a unit type).
+analytics,document_template_assignments,category,STRING,"The kind of document: LEASE_AGREEMENT (PRICING_GROUP rows), or for FACILITY rows COVERAGE_AGREEMENT, LIEN_NOTICE, PRE_LIEN_NOTICE, RENT_CHANGE_NOTICE, INVOICE, RECEIPT, REFUND_RECEIPT or RENTAL_QUOTE."
+analytics,document_template_assignments,document_template_id,INT64,The template used. Joins to document_templates.document_template_id. The key is facility_id + category + format for FACILITY rows and pg_id + category for PRICING_GROUP rows.
+analytics,document_template_assignments,facility_id,STRING,"The facility, or for a PRICING_GROUP row the unit type's facility. Joins to facilities.facility_id."
+analytics,document_template_assignments,facility_name,STRING,The facility name. Denormalized.
+analytics,document_template_assignments,format,STRING,"LETTER, or POSTCARD_4_BY_6 for a rent change notice mailed as a postcard. A facility can have one template per format. For PRICING_GROUP rows, the template's own format."
+analytics,document_template_assignments,org_id,STRING,The organization identifier. Common filter field.
+analytics,document_template_assignments,pg_id,STRING,"For PRICING_GROUP rows, the unit type. Joins to pricing_group.pg_id. NULL for FACILITY rows."
+analytics,document_template_assignments,pricing_group_name,STRING,"For PRICING_GROUP rows, the unit type's name. Denormalized."
+analytics,document_template_assignments,template_name,STRING,The template's name. Denormalized from document_templates.
+analytics,document_template_assignments,updated_at,DATETIME,Timestamp (UTC) when the assignment was last changed.
+analytics,document_templates,,TABLE,"Materialized document templates. Contains one row per template: lease agreements, coverage agreements, addenda, notices (lien, pre-lien, rent change), invoices, receipts, rental quotes, and other documents an organization sends or has tenants sign. Which template each facility or unit type uses is in document_template_assignments; the addenda added to a lease agreement are in document_template_addenda. OTHER templates aren't assigned: managers choose one when sending a document. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,document_templates,category,STRING,"What the document is: LEASE_AGREEMENT, COVERAGE_AGREEMENT, ADDENDUM, LIEN_NOTICE, PRE_LIEN_NOTICE, RENT_CHANGE_NOTICE, INVOICE, RECEIPT, REFUND_RECEIPT, RENTAL_QUOTE or OTHER."
+analytics,document_templates,content,STRING,"The template body as HTML, with merge variables such as ${Contact.Name} unfilled."
+analytics,document_templates,created_at,DATETIME,Timestamp (UTC) when the template was created.
+analytics,document_templates,document_template_id,INT64,"Unique identifier of the template. Primary key. An internal numeric ID: document templates have no external ID. Joins to document_template_assignments, document_template_addenda and message_templates.attachment_document_template_id."
+analytics,document_templates,format,STRING,"The page format: LETTER, or POSTCARD_4_BY_6 for a mailed postcard."
+analytics,document_templates,logo_usage,STRING,"Where the facility logo is placed: LEFT, CENTER, RIGHT or NONE."
+analytics,document_templates,needs_signature,BOOL,Whether the tenant must sign the document.
+analytics,document_templates,org_id,STRING,The organization identifier. Common filter field.
+analytics,document_templates,template_name,STRING,The template's name as shown in Cubby.
+analytics,document_templates,updated_at,DATETIME,Timestamp (UTC) when the template was last changed.
+analytics,document_templates,variables,JSON,"JSON object describing the template's fill-in fields, keyed by variable name, each with its type (e.g., text, toggle), name, description and whether it is required."
 analytics,door_lock_history,,TABLE,"Materialized door-lock-history table. Contains one row per change to a lock, with its status, facility and unit before and after the change and the manager who made it. Lock combinations are not included; is_combination_changed only says whether the combination changed. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
 analytics,door_lock_history,changed_at,DATETIME,"Timestamp of the change, in the local time of the lock's facility (US Eastern when the lock has no facility)."
 analytics,door_lock_history,door_lock_change_id,INT64,Unique identifier for the change. Primary key.
@@ -622,6 +666,7 @@ analytics,facilities,facility_email,STRING,The facility's contact email address.
 analytics,facilities,facility_id,STRING,Unique identifier for the facility. Primary key.
 analytics,facilities,facility_name,STRING,The public-facing name of the facility.
 analytics,facilities,facility_phone,STRING,The primary phone number for the facility.
+analytics,facilities,gl_mapping_configuration_id,INT64,The GL Mapper configuration the facility's general ledger is mapped with. Joins to gl_mappings.gl_mapping_configuration_id and gl_mapping_rules.gl_mapping_configuration_id. An internal numeric ID: GL Mapper records have no external ID.
 analytics,facilities,internal_name,STRING,"An internal-use name or alias (e.g., for multi-brand operators)."
 analytics,facilities,is_enabled,INT64,"Flag (0/1): 0 when the facility is disabled in the app. Disabled facilities can still have active leases, for example while they are being set up."
 analytics,facilities,jump_day,INT64,Day of the month after which a new lease's first bill is pushed to the next billing cycle.
@@ -642,6 +687,16 @@ analytics,facility_groups,facility_group_name,STRING,The name of the group this 
 analytics,facility_groups,facility_id,STRING,The facility in this group assignment. Joins to facilities.facility_id.
 analytics,facility_groups,facility_name,STRING,The facility name. Denormalized.
 analytics,facility_groups,org_id,STRING,The organization identifier. Common filter field.
+analytics,facility_message_templates,,TABLE,"Materialized facility message template assignments. Contains one row per facility x template assignment: the template a facility uses for each automated message type and channel (SYSTEM), the custom templates managers at the facility can send (CUSTOM), and the custom templates managers can send from a unit walkthrough (WALKTHROUGH). Whether an automated message is switched on is in communication_settings. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,facility_message_templates,assignment_type,STRING,"SYSTEM: the template the facility sends for this automated message type and channel (one per facility, template_type and channel). CUSTOM: a custom template managers can send at the facility. WALKTHROUGH: a custom template managers can send to the tenant from a unit walkthrough at the facility."
+analytics,facility_message_templates,channel,STRING,EMAIL or SMS. Denormalized from message_templates.
+analytics,facility_message_templates,facility_id,STRING,The facility. Joins to facilities.facility_id.
+analytics,facility_message_templates,facility_name,STRING,The facility name. Denormalized.
+analytics,facility_message_templates,message_template_id,INT64,The template. Joins to message_templates.message_template_id. The key is facility_id + assignment_type + message_template_id.
+analytics,facility_message_templates,org_id,STRING,The organization identifier. Common filter field.
+analytics,facility_message_templates,template_name,STRING,The template's name. Denormalized from message_templates.
+analytics,facility_message_templates,template_type,STRING,"The template's type: CUSTOM, or the automated message it is for (e.g., INVOICE, LATE_FEE_NOTICE). Denormalized from message_templates."
+analytics,facility_message_templates,updated_at,DATETIME,"Timestamp (UTC) when the facility's SYSTEM template for this type and channel was last set. NULL for CUSTOM and WALKTHROUGH, which aren't timestamped."
 analytics,facility_products,,TABLE,"Materialized facility-products table. Contains one row per product stocked at a facility, with the facility's price and cost and the current stock on hand. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
 analytics,facility_products,cost_price,NUMERIC,This facility's set cost per unit (the standard cost used in retail_sales.standard_cost_price).
 analytics,facility_products,created_at,DATETIME,"Timestamp when the product was added to this facility, in facility local time."
@@ -718,6 +773,38 @@ analytics,ga_events,utm_content,STRING,"utm_content from the page URL, set only 
 analytics,ga_events,utm_medium,STRING,"utm_medium from the page URL, set only on the event where GA4 collected the campaign parameters (usually the landing page view). See utm_source."
 analytics,ga_events,utm_source,STRING,"utm_source from the page URL, set only on the event where GA4 collected the campaign parameters (usually the session's landing page view); later events in the same session are NULL. To attribute every event, take the non-NULL value per org_id + user_pseudo_id + ga_session_id, or use the session_* columns."
 analytics,ga_events,utm_term,STRING,"utm_term from the page URL, set only on the event where GA4 collected the campaign parameters (usually the landing page view). See utm_source."
+analytics,gl_mapping_rules,,TABLE,"Materialized GL Mapper rules. Contains one row per rule x target (a rule on three facilities has three rows; a MANUAL_FEE rule has one row with no target). For an entry, the app walks its book mapping's rules in rule_order and posts to the first rule that matches; if none matches it uses gl_mappings.account_number. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,gl_mapping_rules,account_name,STRING,The GL account name entries matching the rule post to.
+analytics,gl_mapping_rules,account_number,STRING,The GL account number entries matching the rule post to. A matching rule wins even when this is blank.
+analytics,gl_mapping_rules,book,STRING,"The ledger book of the rule's mapping (e.g., RENT, FEES). Matches book_entries.book."
+analytics,gl_mapping_rules,created_at,DATETIME,Timestamp (UTC) when the rule was created.
+analytics,gl_mapping_rules,dimension,STRING,"What the rule matches on: FACILITY (entry's facility), PRICING_GROUP (entry's unit type), FEE (entry's fee; only on FEES, WAIVED_FEES, ACCOUNT_RECEIVABLE, DISCOUNTS, TAX_STATE, TAX_LOCAL), MANUAL_FEE (a fee entered by hand, with no fee record; same books as FEE), PRODUCT (merchandise; only on RETAIL_SALES, TAX_STATE, TAX_LOCAL), EXEMPTABLE (entry's tax-exempt flag) or CREDIT_CARD_PROVIDER (card brand of the payment)."
+analytics,gl_mapping_rules,gl_mapping_configuration_id,INT64,The GL Mapper configuration the rule belongs to. Joins to facilities.gl_mapping_configuration_id.
+analytics,gl_mapping_rules,gl_mapping_id,INT64,The book mapping the rule belongs to. Joins to gl_mappings.gl_mapping_id.
+analytics,gl_mapping_rules,gl_mapping_rule_id,INT64,"The rule. A rule with several targets has one row per target, so gl_mapping_rule_id + the target columns is the key. An internal numeric ID: GL Mapper records have no external ID."
+analytics,gl_mapping_rules,is_deferred,INT64,Whether the rule's mapping is for the deferred (prepaid) portion of the book in the accrual GL report.
+analytics,gl_mapping_rules,org_id,STRING,The organization identifier. Common filter field.
+analytics,gl_mapping_rules,rule_order,INT64,Position of the rule within its mapping. Rules are checked in ascending rule_order and the first match wins.
+analytics,gl_mapping_rules,target_facility_id,STRING,"For FACILITY rules, a facility the rule applies to. Joins to facilities.facility_id. NULL otherwise."
+analytics,gl_mapping_rules,target_fee_id,STRING,"For FEE rules, a fee the rule applies to. Joins to book_entries.fee_id. NULL otherwise."
+analytics,gl_mapping_rules,target_fee_name,STRING,Name of target_fee_id. NULL otherwise.
+analytics,gl_mapping_rules,target_pg_id,STRING,"For PRICING_GROUP rules, a unit type the rule applies to. Joins to pricing_group.pg_id. NULL otherwise."
+analytics,gl_mapping_rules,target_product_id,STRING,"For PRODUCT rules, a product the rule applies to. Joins to product.product_id. NULL otherwise."
+analytics,gl_mapping_rules,target_value,STRING,"For CREDIT_CARD_PROVIDER rules, a card brand (e.g., visa, american_express, unknown); for EXEMPTABLE rules, true or false. NULL otherwise."
+analytics,gl_mapping_rules,updated_at,DATETIME,Timestamp (UTC) when the rule was last changed.
+analytics,gl_mappings,,TABLE,Materialized GL Mapper book mappings. Contains one row per GL mapping configuration x book x deferred: the GL account a book posts to when none of its rules (gl_mapping_rules) match. A facility uses the configuration in facilities.gl_mapping_configuration_id. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js.
+analytics,gl_mappings,account_name,STRING,The GL account name entries in this book post to when none of the mapping's rules match. Blank when the book is unmapped.
+analytics,gl_mappings,account_number,STRING,The GL account number entries in this book post to when none of the mapping's rules match. Blank when the book is unmapped.
+analytics,gl_mappings,book,STRING,"The Cubby ledger book being mapped (e.g., RENT, FEES, ACCOUNT_RECEIVABLE). Matches book_entries.book."
+analytics,gl_mappings,configuration_name,STRING,"Name of the GL Mapper configuration, as shown in the app."
+analytics,gl_mappings,created_at,DATETIME,Timestamp (UTC) when the mapping was created.
+analytics,gl_mappings,gl_mapping_configuration_id,INT64,The GL Mapper configuration this mapping belongs to. Joins to facilities.gl_mapping_configuration_id.
+analytics,gl_mappings,gl_mapping_id,INT64,Unique identifier of the book mapping. Primary key. Joins to gl_mapping_rules.gl_mapping_id. An internal numeric ID: GL Mapper records have no external ID.
+analytics,gl_mappings,is_default_configuration,INT64,Whether this is the organization's default configuration. Entries with no facility use the default configuration.
+analytics,gl_mappings,is_deferred,INT64,Whether this mapping is for the deferred (prepaid) portion of the book in the accrual GL report. The same book has a separate non-deferred mapping.
+analytics,gl_mappings,org_id,STRING,The organization identifier. Common filter field.
+analytics,gl_mappings,rule_count,INT64,Number of rules on this mapping. Rules are checked before this account; see gl_mapping_rules.
+analytics,gl_mappings,updated_at,DATETIME,Timestamp (UTC) when the mapping was last changed.
 analytics,insurance_coverage_changes,,TABLE,"Materialized insurance-coverage-changes table. Contains one row per coverage change scheduled on a lease: a new coverage level, a switch to the tenant's own insurance, or opting out. Each change waits until the lease's next rent date, when it is applied and the matching insurance_policies row starts. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
 analytics,insurance_coverage_changes,contact_id,STRING,The tenant on the lease. Joins to contacts.contact_id.
 analytics,insurance_coverage_changes,coverage_change_id,INT64,Unique identifier for the coverage change. Primary key.
@@ -1049,6 +1136,20 @@ analytics,marketing_numbers,name,STRING,"The label the operator gave the number 
 analytics,marketing_numbers,number,STRING,"The phone number in E.164 format (e.g., +15551234567). Joins to calls.forwarded_from within the same org_id."
 analytics,marketing_numbers,org_id,STRING,The organization identifier. Common filter field.
 analytics,marketing_numbers,updated_at,DATETIME,Timestamp (UTC) when the number's settings were last updated.
+analytics,message_templates,,TABLE,"Materialized email and text message templates. Contains one row per template: the organization's copy of each automated (system) message type, and the custom templates managers send by hand or from workflows. Which template a facility uses or may use is in facility_message_templates; workflow steps that send a template are in workflow_steps. Sent emails and texts don't record their template, so emails and sms can't be joined here. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,message_templates,attachment_document_template_id,INT64,A document template attached to every email sent with this template. Joins to document_templates.document_template_id. NULL when nothing is attached.
+analytics,message_templates,channel,STRING,EMAIL or SMS.
+analytics,message_templates,content,STRING,"The message body, with merge variables unfilled. HTML for EMAIL, plain text for SMS."
+analytics,message_templates,created_at,DATETIME,Timestamp (UTC) when the template was created.
+analytics,message_templates,description,STRING,The manager's description of what the template is for.
+analytics,message_templates,is_system_template,BOOL,Whether the template is for an automated message (template_type is not CUSTOM). An organization can have several versions of an automated template; facility_message_templates says which one each facility uses.
+analytics,message_templates,logo_usage,STRING,"Where the facility logo is placed in an email: LEFT, CENTER, RIGHT or NONE."
+analytics,message_templates,message_template_id,INT64,Unique identifier of the template. Primary key. An internal numeric ID: message templates have no external ID. Joins to facility_message_templates.message_template_id and workflow_steps.message_template_id.
+analytics,message_templates,org_id,STRING,The organization identifier. Common filter field.
+analytics,message_templates,subject,STRING,"The email subject line, with merge variables such as ${Contact.FirstName} unfilled. NULL for SMS."
+analytics,message_templates,template_name,STRING,The template's name as shown in Cubby.
+analytics,message_templates,template_type,STRING,"CUSTOM for a template managers send by hand or from a workflow; otherwise the automated message the template is for (e.g., INVOICE, LATE_FEE_NOTICE, RENT_CHANGE, MOVE_IN_CONFIRMATION). An automated message sent by Cubby carries its type as the tag on emails and sms; messages sent with a custom template are tagged CUSTOM, and anything a workflow sends is tagged WORKFLOW."
+analytics,message_templates,updated_at,DATETIME,Timestamp (UTC) when the template was last changed.
 analytics,payment_methods,,TABLE,"Materialized payment-methods table. Contains one row per card or bank account a contact has saved, with its type, provider, brand, last four digits and expiration. Never includes the payment token or full account numbers. leases.autopay_payment_method_id points at the method autopay charges. Timestamps are in America/New_York because a payment method belongs to a contact, not a facility. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
 analytics,payment_methods,account_holder,STRING,The name on the card or account.
 analytics,payment_methods,account_type,STRING,"For ACH accounts, CHECKING or SAVINGS. NULL otherwise."
@@ -1538,6 +1639,15 @@ analytics,value_pricing_strategy_tiers,tier_name,STRING,"The tier's customer-fac
 analytics,value_pricing_strategy_tiers,updated_at,DATETIME,"Timestamp when the tier was last updated, in America/New_York time."
 analytics,value_pricing_strategy_tiers,value_pricing_strategy_id,STRING,"The value pricing strategy. Joins to pricing_group.value_pricing_strategy_id. Together with tier, the primary key."
 analytics,value_pricing_strategy_tiers,value_pricing_strategy_name,STRING,The strategy's name as set up in Cubby. Matches pricing_group.value_pricing_strategy_name.
+analytics,workflow_conditions,,TABLE,"Materialized workflow trigger and stop conditions. Contains one row per workflow x condition. A run starts only when every TRIGGER condition matches the lease or lead that triggered it, and stops as soon as any one STOP condition matches (Cubby also stops runs on its own, for example when an overdue account is paid). Facility, unit type and facility group IDs are translated to the IDs used elsewhere in analytics. A run keeps the stop conditions of the version it started on. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,workflow_conditions,condition_number,INT64,"Position of the condition in the workflow's list of trigger or stop conditions, starting at 1."
+analytics,workflow_conditions,condition_type,STRING,TRIGGER (all must match for a run to start) or STOP (any one ends a run).
+analytics,workflow_conditions,field,STRING,"What the condition checks, as named in Cubby: facilityIds, facilityGroupIds, pricingGroupIds (unit types), balance, autopayEnabled, interestSources, interestStatuses, lienProcessStatuses, delinquencyExemptionReasons or contactCity."
+analytics,workflow_conditions,operator,STRING,"How the field is compared: isAnyOf or isNoneOf (with value_list); is, isNot, equal, lessThan, lessThanOrEqual, greaterThan or greaterThanOrEqual (with value)."
+analytics,workflow_conditions,org_id,STRING,The organization identifier. Common filter field.
+analytics,workflow_conditions,value,STRING,"The single value compared against, e.g. 20 for a balance or true for autopayEnabled. NULL for isAnyOf and isNoneOf."
+analytics,workflow_conditions,value_list,ARRAY<STRING>,"The values for isAnyOf and isNoneOf. For facilityIds, facility IDs (join to facilities.facility_id); for pricingGroupIds, unit type IDs (join to pricing_group.pg_id); for facilityGroupIds, facility group IDs (join to facility_groups.facility_group_id); otherwise app values such as NEW or WEBSITE. Records since deleted are left out. Empty for single-value operators."
+analytics,workflow_conditions,workflow_id,INT64,The workflow. Joins to workflows.workflow_id. The key is workflow_id + condition_type + condition_number.
 analytics,workflow_runs,,TABLE,"Materialized workflow-runs table. Contains one row per run of an automated workflow (a sequence of texts, emails and tasks that starts when a lease goes overdue, a lead or reservation is created, or a move-in or move-out is created), with the lease or lead that started it and how far it got. Emails, sms and tasks sent by a run carry its workflow_run_id. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
 analytics,workflow_runs,contact_id,STRING,The tenant or prospect on that lease or lead. Joins to contacts.contact_id.
 analytics,workflow_runs,created_at,DATETIME,"Timestamp when the run started, in facility local time."
@@ -1555,3 +1665,40 @@ analytics,workflow_runs,workflow_name,STRING,The workflow's name as set up in Cu
 analytics,workflow_runs,workflow_run_id,INT64,"Unique identifier for the run. Primary key. Joins to emails.workflow_run_id, sms.workflow_run_id and tasks.workflow_run_id."
 analytics,workflow_runs,workflow_status,STRING,"Whether the workflow is currently PUBLISHED (starting new runs) or UNPUBLISHED. This is the workflow's state now, not when the run started."
 analytics,workflow_runs,workflow_version,INT64,The version of the workflow the run followed. Runs keep the version they started on when the workflow is later edited.
+analytics,workflow_steps,,TABLE,"Materialized workflow steps. Contains one row per step of each workflow's current version, in the order a run follows them: send an email or text from a template, wait, create a task, schedule a call, or place an automated outbound call. Columns that don't apply to a step's type are NULL. Use message_template_id or message_template_type to tie a workflow's emails and texts to their template: sent messages carry workflow_run_id and the tag WORKFLOW, but not the template. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,workflow_steps,assigned_manager_ids,ARRAY<STRING>,"For CREATE_TASK and SCHEDULE_CALL, the managers the task is assigned to. Joins to managers.manager_id. Empty when unassigned."
+analytics,workflow_steps,assigned_team_ids,ARRAY<INT64>,"For CREATE_TASK and SCHEDULE_CALL, the teams (manager groups) the task is assigned to. Matches team_id in the call_center tables. Empty when unassigned."
+analytics,workflow_steps,call_due_after_days,INT64,"For SCHEDULE_CALL with AT_SPECIFIC_TIME, how many days later the call is due."
+analytics,workflow_steps,call_reason,STRING,"For SCHEDULE_CALL, the reason shown on the call task."
+analytics,workflow_steps,call_schedule,STRING,"For SCHEDULE_CALL, when the call is due: IMMEDIATELY or AT_SPECIFIC_TIME (after call_due_after_days, at time_of_day)."
+analytics,workflow_steps,call_tree_id,INT64,"For OUTBOUND_CALL, the call tree the call runs. Joins to call_trees.call_tree_id."
+analytics,workflow_steps,call_type,STRING,"For SCHEDULE_CALL, the kind of call: COLLECTION, LEAD or OTHER."
+analytics,workflow_steps,delay_quantity,INT64,"For DELAY, how long to wait, in delay_unit."
+analytics,workflow_steps,delay_unit,STRING,"For DELAY, MINUTES, HOURS or DAYS."
+analytics,workflow_steps,message_template_id,INT64,"For SEND_EMAIL and SEND_SMS, the custom template sent. Joins to message_templates.message_template_id. NULL when the step sends an automated template instead (see message_template_type) or the template has been deleted."
+analytics,workflow_steps,message_template_type,STRING,"For SEND_EMAIL and SEND_SMS steps that send an automated template (e.g., PAYMENT_DUE, LIEN_NOTICE): the type, which the run's facility resolves to a template through facility_message_templates (assignment_type SYSTEM). NULL when the step sends a custom template."
+analytics,workflow_steps,note,STRING,A note the workflow's author left on the step.
+analytics,workflow_steps,org_id,STRING,The organization identifier. Common filter field.
+analytics,workflow_steps,recipient,STRING,"For SEND_EMAIL, SEND_SMS and SCHEDULE_CALL, who it goes to: usually ${Contact.Email} or ${Contact.Phone} (the triggering contact), otherwise a fixed email address or phone number typed into the step."
+analytics,workflow_steps,step_key,STRING,The step's own identifier within the workflow (a UUID). It stays the same when other steps are added or moved.
+analytics,workflow_steps,step_number,INT64,"Position of the step in the workflow, starting at 1. A run with workflow_runs.steps_completed = n has finished steps 1 to n (if it is on the current version)."
+analytics,workflow_steps,step_type,STRING,"SEND_EMAIL, SEND_SMS, DELAY (wait), CREATE_TASK, SCHEDULE_CALL (a call task for a manager or team) or OUTBOUND_CALL (an automated call that runs a call tree)."
+analytics,workflow_steps,task_description,STRING,"For CREATE_TASK, the task's description."
+analytics,workflow_steps,task_reference_type,STRING,"For CREATE_TASK, what the task is linked to: SPACE (the lease's unit) or CONTACT. NULL when it isn't linked."
+analytics,workflow_steps,task_repeat,STRING,"For CREATE_TASK, how often the task repeats (DAILY, WEEKLY, BIWEEKLY or MONTHLY). NULL for a one-off task."
+analytics,workflow_steps,task_title,STRING,"For CREATE_TASK, the task's title."
+analytics,workflow_steps,time_of_day,STRING,"For DELAY and SCHEDULE_CALL, the local time (HH:MM:SS) the wait ends or the call is due, when set. A delay with a time of day waits at least delay_quantity, then until that time."
+analytics,workflow_steps,workflow_id,INT64,The workflow. Joins to workflows.workflow_id. The key is workflow_id + step_number.
+analytics,workflows,,TABLE,"Materialized automated workflows. Contains one row per workflow: a sequence of emails, texts, tasks, calls and delays that starts when its trigger fires and its trigger conditions match. The conditions are in workflow_conditions, the steps in workflow_steps and each run in workflow_runs. Only the current version is kept; runs record the version they followed. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
+analytics,workflows,created_at,DATETIME,Timestamp (UTC) when the workflow was created.
+analytics,workflows,fallback_time_zone,STRING,"For LEAD_CREATED workflows, the time zone used for a delay's time of day when the lead has no facility. NULL otherwise."
+analytics,workflows,org_id,STRING,The organization identifier. Common filter field.
+analytics,workflows,respects_quiet_hours,BOOL,Whether texts and emails due during the organization's tenant quiet hours wait until quiet hours end.
+analytics,workflows,respects_sms_preferences,BOOL,Whether a text step is skipped when the contact's SMS preferences don't allow that kind of message.
+analytics,workflows,status,STRING,PUBLISHED (new runs start when it triggers) or UNPUBLISHED (no new runs start).
+analytics,workflows,step_count,INT64,Number of steps in the current version. Compare with workflow_runs.steps_completed to see how far a run on this version got.
+analytics,workflows,trigger_type,STRING,"The event that starts a run: ACCOUNT_OVERDUE, MOVE_IN_CREATED or MOVE_OUT_CREATED (for a lease), or LEAD_CREATED, RESERVATION_CREATED or RESERVATION_CONVERTED_TO_LEAD (for a lead). A run starts only if every TRIGGER condition in workflow_conditions matches."
+analytics,workflows,updated_at,DATETIME,Timestamp (UTC) when the workflow was last changed.
+analytics,workflows,version,INT64,The current version. It goes up each time the workflow is published or saved as published; workflow_runs.workflow_version says which version a run followed.
+analytics,workflows,workflow_id,INT64,"Unique identifier of the workflow. Primary key. An internal numeric ID: workflows have no external ID. Joins to workflow_runs.workflow_id, workflow_conditions.workflow_id and workflow_steps.workflow_id."
+analytics,workflows,workflow_name,STRING,The workflow's name as set up in Cubby.

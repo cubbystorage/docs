@@ -813,6 +813,7 @@
       <div class="cl-dates">
         <div class="cl-dates-label">Jump to</div>
         <ul>
+          <li><a href="#cl-2026-12-08">December 8, 2026</a></li>
           <li><a href="#cl-2026-12-04">December 4, 2026</a></li>
           <li><a href="#cl-2026-11-30">November 30, 2026</a></li>
           <li><a href="#cl-2026-11-26">November 26, 2026</a></li>
@@ -829,6 +830,47 @@
           <li><a href="#cl-2026-10-23">October 23, 2026</a></li>
         </ul>
       </div>
+
+      <section class="cl-entry" id="cl-2026-12-08">
+        <h2><a href="#cl-2026-12-08">December 8, 2026</a></h2>
+
+        <h3>New tables</h3>
+        <ul>
+          <li>GL Mapper:
+            <ul>
+              <li><a onclick="filterTable('gl_mappings')"><code>gl_mappings</code></a>: one row per GL Mapper configuration, ledger book and deferred or non-deferred portion, with the GL account entries post to when none of its rules match, and <code>rule_count</code>.</li>
+              <li><a onclick="filterTable('gl_mapping_rules')"><code>gl_mapping_rules</code></a>: one row per rule and target (a facility, unit type, fee, product, card brand or tax-exempt flag), with the GL account matching entries post to. Rules are checked in <code>rule_order</code> and the first match wins, even when its account is blank. If no rule matches, the account in <code>gl_mappings</code> applies.</li>
+            </ul>
+          </li>
+          <li>Messages:
+            <ul>
+              <li><a onclick="filterTable('message_templates')"><code>message_templates</code></a>: one row per email or text template, both the organization&rsquo;s version of each automated message and its custom templates, with subject, body and any attached document template.</li>
+              <li><a onclick="filterTable('facility_message_templates')"><code>facility_message_templates</code></a>: one row per facility and template. <code>assignment_type</code> says how the facility uses it: SYSTEM (the template the facility sends for an automated message type and channel), CUSTOM (a custom template managers there may send) or WALKTHROUGH (a template managers can send from a unit walkthrough).</li>
+              <li><a onclick="filterTable('communication_settings')"><code>communication_settings</code></a>: one row per facility, setting and channel, with the setting&rsquo;s value and, where it applies, <code>is_enabled</code> or <code>days</code>.</li>
+            </ul>
+          </li>
+          <li>Workflows:
+            <ul>
+              <li><a onclick="filterTable('workflows')"><code>workflows</code></a>: one row per workflow, with its trigger, status, version, step count and whether it respects quiet hours and SMS preferences. Joins to <code>workflow_runs.workflow_id</code>.</li>
+              <li><a onclick="filterTable('workflow_conditions')"><code>workflow_conditions</code></a>: one row per trigger or stop condition. A run starts only when all trigger conditions match and ends when any stop condition matches. Facility, unit type and facility group values use the same IDs as the rest of the warehouse.</li>
+              <li><a onclick="filterTable('workflow_steps')"><code>workflow_steps</code></a>: one row per step, in order, with the template it sends, the wait, the task or call it creates and who it is assigned to. Emails and texts a workflow sends are tagged WORKFLOW and don&rsquo;t record their template, so use this table to tell which template they came from.</li>
+            </ul>
+          </li>
+          <li>Documents:
+            <ul>
+              <li><a onclick="filterTable('document_templates')"><code>document_templates</code></a>: one row per document template (lease and coverage agreements, addenda, lien, pre-lien and rent change notices, invoices, receipts, rental quotes and other documents), with its body and fill-in fields.</li>
+              <li><a onclick="filterTable('document_template_assignments')"><code>document_template_assignments</code></a>: the template each facility uses for each kind of document and format, and the lease agreement for each unit type.</li>
+              <li><a onclick="filterTable('document_template_addenda')"><code>document_template_addenda</code></a>: the addenda added to each lease agreement, and the rule that adds them (a military tenant, or a tenant storing one of the listed vehicle types).</li>
+            </ul>
+          </li>
+        </ul>
+
+        <h3>New columns</h3>
+        <ul>
+          <li><a onclick="filterTable('facilities')"><code>facilities</code></a>: <code>gl_mapping_configuration_id</code>, the GL Mapper configuration the facility uses. Joins to <code>gl_mappings</code> and <code>gl_mapping_rules</code>.</li>
+        </ul>
+        <p>GL Mapper, message template, workflow and document template records have no external ID, so these tables use Cubby&rsquo;s internal numeric IDs.</p>
+      </section>
 
       <section class="cl-entry" id="cl-2026-12-04">
         <h2><a href="#cl-2026-12-04">December 4, 2026</a></h2>
