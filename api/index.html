@@ -1850,6 +1850,7 @@ Example via curl:</p>
 <li>Alternative contact email addresses</li>
 <li>Vehicle license numbers</li>
 <li>Vehicle states</li>
+<li>Links to download lease documents (<code>downloadUrl</code> is <code>null</code>)</li>
 </ul>
 <h2 id="roles">Roles</h2>
 <p>API keys are issued with a specific role that determines which endpoints and operations are accessible. The following roles are available:</p>
@@ -1906,7 +1907,7 @@ Example via curl:</p>
 </tr>
 <tr>
 <td>Leases</td>
-<td><code>search</code>, <code>create</code>, <code>checkout</code>, <code>cancel-lease</code>, <code>schedule-move-out</code>, <code>update-scheduled-move-out</code>, <code>preview-charges</code>, <code>get-move-in-charges</code>, <code>get-upsells</code>, <code>make-payment</code>, <code>get-payment-link</code>, <code>enable-auto-pay</code>, <code>disable-auto-pay</code>, <code>update-alternative-contacts</code>, <code>get-rent-change-schedules</code>, <code>change-rents</code>, <code>cancel-rent-changes</code>, <code>get-compliances</code></td>
+<td><code>search</code>, <code>create</code>, <code>checkout</code>, <code>cancel-lease</code>, <code>schedule-move-out</code>, <code>update-scheduled-move-out</code>, <code>preview-charges</code>, <code>get-move-in-charges</code>, <code>get-upsells</code>, <code>make-payment</code>, <code>get-payment-link</code>, <code>enable-auto-pay</code>, <code>disable-auto-pay</code>, <code>update-alternative-contacts</code>, <code>get-rent-change-schedules</code>, <code>change-rents</code>, <code>cancel-rent-changes</code>, <code>get-compliances</code>, <code>get-documents</code></td>
 </tr>
 <tr>
 <td>Ledgers</td>
@@ -2003,7 +2004,7 @@ Example via curl:</p>
 </tr>
 <tr>
 <td>Leases</td>
-<td><code>search</code>, <code>preview-charges</code></td>
+<td><code>search</code>, <code>preview-charges</code>, <code>get-compliances</code>, <code>get-documents</code></td>
 </tr>
 <tr>
 <td>Ledgers</td>
@@ -2134,7 +2135,7 @@ Example via curl:</p>
 </tr>
 <tr>
 <td>Leases</td>
-<td><code>search</code>, <code>preview-charges</code></td>
+<td><code>search</code>, <code>preview-charges</code>, <code>get-compliances</code>, <code>get-documents</code></td>
 </tr>
 <tr>
 <td>Ledgers</td>
@@ -2248,6 +2249,11 @@ start to be rejected will be announced here first.</li>
 <h1 id="changelog">Changelog</h1>
 <h2 id="december-2026">December 2026</h2>
 <ul>
+<li><strong>Auctions Search: lien cancellation details</strong> — Auctioned leases on <code>POST /v1/auctions/search</code> with <code>status</code> <code>CANCELLED</code> now carry <code>lienEndDate</code>, <code>cancellationReason</code> (<code>MANUAL</code>, <code>LEASE_PAID</code> or <code>RESCHEDULED</code>), <code>cancellationReasonNote</code> and <code>cancelledBy</code>. <code>POST /v1/auctions/cancel-lien</code> accepts an optional <code>note</code>. See <a href="#auctions-search">Auctions Search</a> and <a href="#cancel-lien-process">Cancel lien process</a>.</li>
+<li><strong>Accrual General Ledger Report: daily accrual and <code>deferred</code></strong> — <code>POST /v1/reports/general-ledger/accrual</code> accepts an optional <code>useDailyAccrualAllocation</code>. When <code>true</code>, charges that cover a service period are recognized day by day, and the days after the report window are returned as deferred, as the Cubby app's Accrual General Ledger report does with &quot;Use daily accrual allocation&quot;. Every line now carries <code>deferred</code>, <code>true</code> for the deferred part of its <code>account</code>, so recognized and deferred revenue can be told apart without a GL mapping. See <a href="#general-ledger-accrual-based-report">General Ledger Accrual Based Report</a>.</li>
+<li><strong>Get Documents</strong> — New endpoint <code>POST /v1/leases/get-documents</code> lists a lease's documents, archived ones and those still waiting for the customer's signature included, each with its <code>name</code>, <code>type</code>, <code>status</code>, <code>archived</code> flag and <code>createdAt</code>. A stored document carries a <code>downloadUrl</code> to its file, valid for 15 minutes; it is <code>null</code> for an API key without access to PII. The images of the customer's ID are not listed. See <a href="#get-documents">Get Documents</a>.</li>
+<li><strong>Leases Get Compliances: read access</strong> — <code>POST /v1/leases/get-compliances</code> now accepts API keys with read access to leases, such as the Search and Coverages roles. It used to require permission to manage leases. See <a href="#leases-get-compliances">Leases Get Compliances</a>.</li>
+<li><strong>Checkout: customers blocked from paying online</strong> — Staff can now block a customer from paying online by card, by bank transfer, or both. <code>POST /v1/leases/checkout</code> for an existing customer with a block on the requested <code>methodType</code> is rejected with a <code>400</code> and the error <code>Online payments with this payment method are blocked for this customer. Staff can still take the payment.</code> The customer is the one named by <code>customerId</code>, or the customer of the lead or reservation the rental would use. The rejection comes before any lead is created or anything is charged, so nothing is left behind. A <code>methodType</code> that is not blocked still goes through, and requests that send new customer details are unchanged. See <a href="#checkout">Checkout</a>.</li>
 <li><strong>Leases: <code>autoPayRequired</code></strong> — Lease objects returned by the API, including <code>POST /v1/leases/search</code> and the lease expansions of the customers, units and auctions searches, now carry <code>autoPayRequired</code>, <code>true</code> when the lease requires AutoPay because it moved in through a storefront set to &quot;Required&quot; or was marked when its facility was imported. See <a href="#leases-search">Leases Search</a>.</li>
 <li><strong>Coverage: private policy document on leases</strong> — Lease objects returned by <code>POST /v1/leases/search</code> now carry <code>privatePolicyDocument</code>, the customer's proof of their own insurance, with its <code>status</code> (<code>PENDING_APPROVAL</code>, <code>APPROVED</code> or <code>REJECTED</code>) and <code>uploadedAt</code>. See <a href="#leases-search">Leases Search</a>.</li>
 <li><strong>Coverage: approve or reject a private policy document</strong> — New endpoints <code>POST /v1/coverage/approve-private-policy</code> and <code>POST /v1/coverage/reject-private-policy</code> approve or reject the customer's private policy document. See <a href="#approve-private-policy">Approve Private Policy</a>.</li>
@@ -2260,6 +2266,7 @@ start to be rejected will be announced here first.</li>
 <ul>
 <li><strong>Leads and Leases: marketing attribution</strong> — <code>POST /v1/leads/create</code>, <code>POST /v1/leases/create</code> and <code>POST /v1/leases/checkout</code> accept an optional <code>attribution</code> object with the UTM parameters, the Google and Microsoft Ads click IDs, the referrer, the landing page and your own Google Analytics IDs of the website visit that produced the lead or lease. Cubby records the visit with its source, medium and channel on the lead and the lease, so leads from your own website appear with their marketing source in Cubby's reports and in your BigQuery data. See <a href="#lead-attribution">Lead Attribution</a>.</li>
 <li><strong>Leases Search: <code>recurringFee</code> expansion</strong> — <code>POST /v1/leases/search</code> accepts a <code>recurringFee</code> expansion that returns the recurring fees set on each lease, including fees not charged yet. See <a href="#leases-search">Leases Search</a>.</li>
+<li><strong>Merchant Services Disbursements Report: <code>AWAITING_CAPTURE</code> status</strong> — On <code>POST /v1/reports/merchant-services-disbursements</code>, a transaction <code>status</code> can now be <code>AWAITING_CAPTURE</code>: a payment that waits for the card on a card reader. On <code>POST /v1/payments/search</code> such a payment is <code>PENDING</code>, and one cancelled before a card was charged is <code>DECLINED</code>. No field is added or removed. See <a href="#merchant-services-disbursements-report">Merchant Services Disbursements Report</a>.</li>
 <li><strong>Facilities: <code>ACCESS_HOURS</code> schedule type</strong> — <code>systemTypes</code> on the schedules of the <code>schedules</code> expansion can now also be <code>ACCESS_HOURS</code>, for the schedule that holds a facility's general access hours. A facility has at most one schedule of each system type. See <a href="#facilities">Facilities</a>.</li>
 <li><strong>Send Email: large attachments arrive as download links</strong> — When the attachments of an email sent with <code>POST /v1/messages/email/send</code> total more than 7 MB, the largest ones are no longer attached. The email body ends with a download link for each of them, labelled with the file name, and the links expire 7 days after the email is sent. Before, attachments were always attached, and an email whose attachments were too large for the email provider was not delivered. The request and response are unchanged. See <a href="#send-email">Send Email</a>.</li>
 <li><strong>Pricing groups and Rent Roll: <code>targetRate</code></strong> — Pricing groups on <code>POST /v1/pricing-groups/search</code>, every expanded pricing group, and each entry of <code>POST /v1/reports/rent-roll</code> now carry <code>targetRate</code>, the rate the operator aims to rent the pricing group at, in cents. It is omitted when the operator has set no target rate. <code>POST /v1/pricing-groups/change-rates</code> accepts an optional <code>targetRate</code> to set it, or <code>null</code> to remove it. See <a href="#pricing-group-search">Pricing Group Search</a>, <a href="#pricing-groups-change-rates">Pricing Groups Change Rates</a> and <a href="#rent-roll-report">Rent Roll Report</a>.</li>
@@ -4446,6 +4453,7 @@ checkout follows the storefront's AutoPay setting, as described under <a href="#
 <li><a href="#update-scheduled-move-out">Update Scheduled Move Out</a></li>
 <li><a href="#get-payment-link">Get Payment Link</a></li>
 <li><a href="#get-documents-link">Get Documents Link</a></li>
+<li><a href="#get-documents">Get Documents</a></li>
 <li><a href="#make-payment">Make Payment</a></li>
 <li><a href="#waive-charge">Waive Charge</a></li>
 <li><a href="#issue-credit">Issue Credit</a></li>
@@ -5448,6 +5456,11 @@ does not allow is rejected with a 400 error. Direct-debit payments settle asynch
 <code>paymentSuccess: true</code> means the debit was accepted by the payment gateway, but it can
 still be returned later (e.g. insufficient funds), in which case the amount is charged
 back to the lease.</p>
+<p>Staff can block a customer from paying online by card, by bank transfer, or both. When the
+customer is an existing one with a block on the requested <code>methodType</code> (named by <code>customerId</code>, or
+the customer of the lead or reservation the rental would use), the request is rejected with a 400
+error, <code>Online payments with this payment method are blocked for this customer. Staff can still take the payment.</code>, before any lead is created or anything is charged. Another <code>methodType</code> that
+is not blocked still goes through.</p>
 <p>When <code>enableAutoPay</code> is <code>true</code>, the payment method supplied in <code>payment</code> is also saved to the
 customer as a reusable payment method and the new lease is enrolled in AutoPay using it.
 Saving never affects the charge: if it fails the payment still stands, and the
@@ -5830,10 +5843,142 @@ or <code>ANYTIME</code></li>
   }
 }
 </code></pre>
-<p>Generates a link which can be sent to the tenant to view, manage, and sign documents for a lease.</p>
+<p>Generates a link which can be sent to the tenant to view, manage, and sign documents for a lease. The link opens the
+customer's own document page; to list a lease's documents and download their files, use
+<a href="#get-documents">Get Documents</a>.</p>
 <h3 id="required-properties-41">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to generate a documents link for</li>
+</ul>
+<h3 id="get-documents">Get Documents</h3>
+<p><code>POST /v1/leases/get-documents</code></p>
+<blockquote>
+<p>Request Body — leases/get-documents</p>
+</blockquote>
+<pre class="highlight tab tab-json"><code>{
+  <span class="hljs-attr">&quot;leaseId&quot;</span>: <span class="hljs-string">&quot;lease_V4w64pjUwVK&quot;</span>
+}
+</code></pre>
+<blockquote>
+<p>Response Body — leases/get-documents</p>
+</blockquote>
+<pre class="highlight tab tab-json"><code>{
+  <span class="hljs-attr">&quot;status&quot;</span>: <span class="hljs-number">200</span>,
+  <span class="hljs-attr">&quot;data&quot;</span>: {
+    <span class="hljs-attr">&quot;documents&quot;</span>: [
+      {
+        <span class="hljs-attr">&quot;name&quot;</span>: <span class="hljs-string">&quot;Rental Agreement&quot;</span>,
+        <span class="hljs-attr">&quot;type&quot;</span>: <span class="hljs-string">&quot;LEASE_AGREEMENT&quot;</span>,
+        <span class="hljs-attr">&quot;status&quot;</span>: <span class="hljs-string">&quot;APPROVED&quot;</span>,
+        <span class="hljs-attr">&quot;archived&quot;</span>: <span class="hljs-literal">false</span>,
+        <span class="hljs-attr">&quot;createdAt&quot;</span>: <span class="hljs-string">&quot;2024-03-01T12:00:00.000000Z&quot;</span>,
+        <span class="hljs-attr">&quot;downloadUrl&quot;</span>: <span class="hljs-string">&quot;https://storage.googleapis.com/...&quot;</span>,
+        <span class="hljs-attr">&quot;addenda&quot;</span>: [
+          {
+            <span class="hljs-attr">&quot;name&quot;</span>: <span class="hljs-string">&quot;Tenant Protection Addendum&quot;</span>,
+            <span class="hljs-attr">&quot;type&quot;</span>: <span class="hljs-string">&quot;ADDENDUM&quot;</span>,
+            <span class="hljs-attr">&quot;status&quot;</span>: <span class="hljs-string">&quot;APPROVED&quot;</span>,
+            <span class="hljs-attr">&quot;archived&quot;</span>: <span class="hljs-literal">false</span>,
+            <span class="hljs-attr">&quot;createdAt&quot;</span>: <span class="hljs-string">&quot;2024-03-01T12:00:00.000000Z&quot;</span>,
+            <span class="hljs-attr">&quot;downloadUrl&quot;</span>: <span class="hljs-string">&quot;https://storage.googleapis.com/...&quot;</span>,
+            <span class="hljs-attr">&quot;addenda&quot;</span>: []
+          }
+        ]
+      },
+      {
+        <span class="hljs-attr">&quot;name&quot;</span>: <span class="hljs-string">&quot;Gate Access Terms&quot;</span>,
+        <span class="hljs-attr">&quot;type&quot;</span>: <span class="hljs-string">&quot;OTHER&quot;</span>,
+        <span class="hljs-attr">&quot;status&quot;</span>: <span class="hljs-string">&quot;SIGNATURE_NEEDED&quot;</span>,
+        <span class="hljs-attr">&quot;archived&quot;</span>: <span class="hljs-literal">false</span>,
+        <span class="hljs-attr">&quot;createdAt&quot;</span>: <span class="hljs-string">&quot;2024-03-05T09:30:00.000000Z&quot;</span>,
+        <span class="hljs-attr">&quot;downloadUrl&quot;</span>: <span class="hljs-literal">null</span>,
+        <span class="hljs-attr">&quot;addenda&quot;</span>: []
+      }
+    ]
+  }
+}
+</code></pre>
+<p>Lists the documents of a lease, oldest first, including archived documents and documents still waiting for the
+customer's signature. The images of the customer's ID (front and back) belong to the customer rather than the lease
+and are not listed. To send the customer a link where they can view and sign their documents, use
+<a href="#get-documents-link">Get Documents Link</a>.</p>
+<h3 id="required-properties-42">Required Properties</h3>
+<ul>
+<li><code>leaseId</code> - the ID of the lease</li>
+</ul>
+<h3 id="response-properties-2">Response Properties</h3>
+<ul>
+<li><code>documents</code> - the lease's documents:
+<ul>
+<li><code>name</code> - the document's name</li>
+<li><code>type</code> - <code>LEASE_AGREEMENT</code>, <code>COVERAGE</code>, <code>AUTO_PAY</code>, <code>MILITARY_ID</code>, <code>VEHICLE</code>, <code>VEHICLE_INSURANCE</code>, <code>ADDENDUM</code> or
+<code>OTHER</code></li>
+<li><code>status</code> - <code>SIGNATURE_NEEDED</code>, <code>PENDING_APPROVAL</code>, <code>APPROVED</code> or <code>REJECTED</code>, as in
+<a href="#leases-get-compliances">Leases Get Compliances</a></li>
+<li><code>archived</code> - whether the facility archived the document</li>
+<li><code>createdAt</code> - when the document was added to the lease or, for a signed document, when it was stored</li>
+<li><code>downloadUrl</code> - a link to download the document's file, valid for 15 minutes; request the documents again for a
+new link. <code>null</code> while the document has no file yet, such as one waiting for the customer's signature, and for an
+API key without access to PII</li>
+<li><code>addenda</code> - the addenda signed together with the document, in the same shape</li>
+</ul>
+</li>
+</ul>
+<h3 id="document-lifecycle">Document Lifecycle</h3>
+<p>A document sent to the customer for e-signature goes through these states:</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th><code>status</code></th>
+<th><code>downloadUrl</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The facility sends the document to the customer</td>
+<td><code>SIGNATURE_NEEDED</code></td>
+<td><code>null</code></td>
+</tr>
+<tr>
+<td>The customer signs it</td>
+<td><code>PENDING_APPROVAL</code></td>
+<td><code>null</code></td>
+</tr>
+<tr>
+<td>The facility approves it, and the signed file is stored</td>
+<td><code>APPROVED</code></td>
+<td>a link</td>
+</tr>
+<tr>
+<td>The facility rejects it</td>
+<td><code>REJECTED</code></td>
+<td><code>null</code></td>
+</tr>
+</tbody>
+</table>
+<p>The signed file is stored only when the facility approves the document. Until then, <code>PENDING_APPROVAL</code> with a <code>null</code>
+<code>downloadUrl</code> means the customer has signed and the facility has not reviewed the document yet. A facility can approve
+lease agreements, coverage documents and documents that come with a recurring fee on the lease automatically, together
+with the addenda signed with them. Then they go from <code>SIGNATURE_NEEDED</code> to <code>APPROVED</code> directly. Other documents always
+wait for the facility.</p>
+<p>A copy the facility uploads, such as one signed on paper, is <code>APPROVED</code> with a <code>downloadUrl</code> at once. A document the
+customer uploads, such as proof of vehicle insurance, has a <code>downloadUrl</code> while it is <code>PENDING_APPROVAL</code>. When the
+facility asks for a signature again, such as after a rejection, the new request is a separate entry.</p>
+<p>An addendum is signed together with the document it is attached to, such as the lease agreement or a coverage
+document, and has that document's status. It is listed in that document's <code>addenda</code>. A document signed on its own is a
+<code>documents</code> entry of type <code>OTHER</code>. Find a document by <code>name</code>. Several entries can share a name, such as a rejected
+request and the new one; the newest by <code>createdAt</code> is the current one.</p>
+<p>To follow a document:</p>
+<ul>
+<li>Call Get Documents once for the lease to see where the document is: in the <code>addenda</code> of which document, or on its
+own.</li>
+<li>Watch its status with <a href="#leases-get-compliances">Leases Get Compliances</a>, which takes many leases in one request. For
+a document of type <code>LEASE_AGREEMENT</code> or <code>COVERAGE</code>, or an addendum attached to one, read the <code>documents</code> entry of
+that type. For any other document, or an addendum attached to one, read the <code>otherDocuments</code> entries with its
+<code>name</code>. No notification is sent when a status changes.</li>
+<li>When an entry turns <code>APPROVED</code>, call Get Documents again, take the newest entry with the document's <code>name</code>, download
+the file straight away, and keep the file, not the link.</li>
 </ul>
 <h3 id="make-payment">Make Payment</h3>
 <p><code>POST /v1/leases/make-payment</code></p>
@@ -5867,7 +6012,7 @@ or <code>ANYTIME</code></li>
 </code></pre>
 <p>Makes a payment for a lease using a saved payment method.  If the amount paid is more than the amount due, the overpayment will be transferred to the prepaid balance of the lease.</p>
 <p>When the payment method is a credit card and the facility has credit-card processing fees configured in its payment settings, the fee is deducted from <code>amount</code> — the card is charged exactly <code>amount</code>, and the remainder is applied to the lease. To fully settle a balance in this case, charge the fee-inclusive <code>total</code> returned by <a href="#preview-charges">Preview Charges</a> for the same <code>paymentMethodId</code>. Facilities without credit-card fees configured are unaffected.</p>
-<h3 id="required-properties-42">Required Properties</h3>
+<h3 id="required-properties-43">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to make a payment for</li>
 <li><code>paymentMethodId</code> - the ID of the payment method to use</li>
@@ -5943,7 +6088,7 @@ carries a <code>waivableAmount</code>: how much of it, before tax, can still be 
 <code>8101</code> and nothing is waived. This makes a retry safe: if a request timed out but was applied, the retry carries the
 old <code>waivableAmount</code> and is refused, so the charge is not waived twice. After an <code>8101</code>, search the ledger again
 and decide whether a waive is still needed.</p>
-<h3 id="required-properties-43">Required Properties</h3>
+<h3 id="required-properties-44">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease the charge belongs to</li>
 <li><code>bookEntryId</code> - the ID of the charge, from <a href="#ledger-search">Ledger Search</a></li>
@@ -6017,7 +6162,7 @@ whose outcome you don't know, check <a href="#ledger-search">Ledger Search</a> f
 since one of them may have used your credit. After an <code>8101</code>, search the ledger again and decide whether a credit is
 still needed.</p>
 <p>The facility must have credits enabled, as new facilities do.</p>
-<h3 id="required-properties-44">Required Properties</h3>
+<h3 id="required-properties-45">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to credit</li>
 <li><code>amount</code> - the amount to add, in cents. Must be positive</li>
@@ -6073,7 +6218,7 @@ balance from <a href="#ledger-search">Ledger Search</a> to see whether it was wr
 off. If a write-off of the lease is already waiting for approval, the request is rejected with error code <code>8102</code>. A
 retry of a request that timed out is therefore safe: if the first request was applied, the balance is now <code>0</code> and the
 retry gets <code>8101</code>; if it was queued, the retry gets <code>8102</code>.</p>
-<h3 id="required-properties-45">Required Properties</h3>
+<h3 id="required-properties-46">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the moved-out lease</li>
 <li><code>amount</code> - the lease's whole balance, in cents: <code>balances.totalDue</code> from <a href="#ledger-search">Ledger Search</a></li>
@@ -6136,7 +6281,7 @@ off the lease at once and records an approved balance refund request with your <
 <p>If the prepaid balance has changed since you read it, the request is rejected with error code <code>8101</code> and nothing is
 refunded. If a balance refund of the lease is already waiting for approval, the request is rejected with error code
 <code>8102</code>.</p>
-<h3 id="required-properties-46">Required Properties</h3>
+<h3 id="required-properties-47">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the moved-out lease</li>
 <li><code>amount</code> - the lease's whole prepaid balance, in cents: <code>prepaidBalance</code> from <a href="#leases-search">Leases Search</a></li>
@@ -6173,7 +6318,7 @@ than 255 characters</li>
 }
 </code></pre>
 <p>Enables AutoPay for a lease using a saved payment method.  With AutoPay enabled, the tenant will be automatically charged for the amount due on the next charge date of the lease, and on subsequent charge dates until AutoPay is disabled.</p>
-<h3 id="required-properties-47">Required Properties</h3>
+<h3 id="required-properties-48">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to enable AutoPay for</li>
 <li><code>paymentMethodId</code> - the ID of the payment method to use for AutoPay. It must belong to the customer on the lease
@@ -6236,11 +6381,11 @@ requirement, so the tenant can manage AutoPay again.</p>
 <p>Search for saved payment methods by customer. Every saved method is returned, including methods held at a
 payment provider the customer's facilities no longer use — read <code>paymentServiceProvider</code> to tell them apart, and
 only charge a method at a facility running on the same provider.</p>
-<h3 id="required-properties-48">Required Properties</h3>
+<h3 id="required-properties-49">Required Properties</h3>
 <ul>
 <li><code>customerId</code> - the ID of the customer</li>
 </ul>
-<h3 id="response-properties-2">Response Properties</h3>
+<h3 id="response-properties-3">Response Properties</h3>
 <ul>
 <li><code>paymentServiceProvider</code> - the payment gateway holding this method's token. A method can only be charged at a
 facility running on the same provider; <a href="#make-payment">Make Payment</a> rejects a mismatch with a <code>400</code></li>
@@ -6450,7 +6595,7 @@ as <code>payment.token</code> when paying move-in charges through <a href="#chec
 <p>Creates a new payment method for a customer using a token generated by the payment gateway.</p>
 <p>The caller must ensure the payment method has been successfully validated and authorized by the payment gateway before submission.
 Unvalidated payment methods may be rejected by the payment gateway when used for a transaction.</p>
-<h3 id="required-properties-49">Required Properties</h3>
+<h3 id="required-properties-50">Required Properties</h3>
 <ul>
 <li><code>methodType</code> - the type of payment method, which can be <code>CREDIT_CARD</code>, <code>ACH</code> or <code>ACSS</code></li>
 <li><code>token</code> - the token generated by the payment gateway</li>
@@ -6566,7 +6711,7 @@ reserved.</p>
 on hand and may be zero or negative, because Cubby accepts sales regardless of stock. Products that
 do not track stock return <code>null</code>. The API neither hides nor blocks out-of-stock products; whether to
 offer them is the integrator's decision.</p>
-<h3 id="required-properties-50">Required Properties</h3>
+<h3 id="required-properties-51">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - limits results to the products sold at a particular facility. Omitting it, or naming a facility the key cannot access, is rejected with a <code>403</code>.</li>
 </ul>
@@ -6771,7 +6916,7 @@ offer them is the integrator's decision.</p>
 }
 </code></pre>
 <p>Loads all Account Receivable activity for ledger linked to a <code>lease</code>.</p>
-<h3 id="required-properties-51">Required Properties</h3>
+<h3 id="required-properties-52">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to retrieve the ledger for</li>
 <li>or</li>
@@ -6857,7 +7002,7 @@ tax, can still be waived, in cents. <code>0</code> for a charge that cannot be w
 }
 </code></pre>
 <p>Sets the private policy number and expiration date of a lease, replacing any already set.</p>
-<h3 id="required-properties-52">Required Properties</h3>
+<h3 id="required-properties-53">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to set the private policy info for</li>
 <li><code>policyNumber</code> - the policy number for the private coverage policy</li>
@@ -6898,7 +7043,7 @@ Content-Disposition: attachment; filename=&quot;private_policy.pdf&quot;
 </blockquote>
 <p>The private policy document as a binary stream, with the file's own <code>Content-Type</code>, such as <code>application/pdf</code> or
 <code>image/png</code>.</p>
-<h3 id="required-properties-53">Required Properties</h3>
+<h3 id="required-properties-54">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose private policy document to download</li>
 </ul>
@@ -6917,7 +7062,7 @@ Content-Disposition: attachment; filename=&quot;private_policy.pdf&quot;
 }
 </code></pre>
 <p>Approves the lease's private policy document, as approving it in Cubby does. The lease's coverage is unchanged.</p>
-<h3 id="required-properties-54">Required Properties</h3>
+<h3 id="required-properties-55">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose private policy document to approve</li>
 </ul>
@@ -6937,7 +7082,7 @@ Content-Disposition: attachment; filename=&quot;private_policy.pdf&quot;
 </code></pre>
 <p>Rejects the lease's private policy document, as rejecting it in Cubby does. The document, policy number and
 expiration date stay on the lease, and its coverage is unchanged.</p>
-<h3 id="required-properties-55">Required Properties</h3>
+<h3 id="required-properties-56">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose private policy document to reject</li>
 </ul>
@@ -7002,13 +7147,13 @@ across all of the facility's pricing groups.</p>
 <p>Each coverage level belongs to a coverage program, identified by <code>coverageProgramId</code>. Request the
 <code>coverageProgram</code> expansion to also receive the program object(s) — returned as the <code>coveragePrograms</code>
 array — which carry the program-wide <code>coverageOptions</code>.</p>
-<h3 id="required-properties-56">Required Properties</h3>
+<h3 id="required-properties-57">Required Properties</h3>
 <p>Exactly one of the following must be provided:</p>
 <ul>
 <li><code>pricingGroupId</code> - limits results to coverage levels of a particular pricing group</li>
 <li><code>facilityId</code> - <strong>Deprecated.</strong> Use <code>pricingGroupId</code>. Limits results to coverage levels across all pricing groups in a particular facility</li>
 </ul>
-<h3 id="response-properties-3">Response Properties</h3>
+<h3 id="response-properties-4">Response Properties</h3>
 <ul>
 <li><code>pricingGroupIds</code> - the pricing groups this coverage level is available in</li>
 <li><code>premiumAmount</code> - the premium in cents, per one billing cycle of the facility the coverage is sold at. See
@@ -7082,7 +7227,7 @@ Join each level to its program via <code>coverageProgramId</code>. Each program 
   }
 }
 </code></pre>
-<h3 id="required-properties-57">Required Properties</h3>
+<h3 id="required-properties-58">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - limits results to policies in a particular facility</li>
 <li>or</li>
@@ -7118,7 +7263,7 @@ Join each level to its program via <code>coverageProgramId</code>. Each program 
 automatically prorated. Any coverage which is already paid for is cancelled, with the unused portion credited to the
 account.</p>
 <p>If <code>immediate</code> is false, changes will take effect on the next rent date.</p>
-<h3 id="response-properties-4">Response Properties</h3>
+<h3 id="response-properties-5">Response Properties</h3>
 <ul>
 <li><code>result</code> - what the call did:
 <ul>
@@ -7160,7 +7305,7 @@ insurance, otherwise to <code>NONE</code>.</p>
 <p>If <code>immediate</code> is true, immediately unenrolls a lease from coverage. Any coverage which is already paid for is cancelled,
 with the unused portion credited to the account.</p>
 <p>If <code>immediate</code> is false, changes will take effect on the next rent date.</p>
-<h3 id="response-properties-5">Response Properties</h3>
+<h3 id="response-properties-6">Response Properties</h3>
 <ul>
 <li><code>result</code> - <code>CHANGED</code>, <code>UNCHANGED</code> (the lease already had that coverage type) or <code>SCHEDULED</code></li>
 </ul>
@@ -7182,7 +7327,7 @@ with the unused portion credited to the account.</p>
 </code></pre>
 <p>Cancels the lease's scheduled coverage change, shown as <code>coverageChange</code> in <a href="#leases-search">Leases Search</a>. The lease
 keeps its current coverage.</p>
-<h3 id="required-properties-58">Required Properties</h3>
+<h3 id="required-properties-59">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose scheduled coverage change to cancel</li>
 </ul>
@@ -7237,7 +7382,7 @@ keeps its current coverage.</p>
 <p><code>paymentId</code> is the same identifier that <a href="#checkout">Checkout</a> returns as <code>paymentTransactionId</code> and that
 <a href="#make-payment">Make Payment</a> returns as <code>paymentId</code>, so a payment taken through either of those endpoints can
 be looked up here.</p>
-<h3 id="required-properties-59">Required Properties</h3>
+<h3 id="required-properties-60">Required Properties</h3>
 <p>Exactly one scope must be supplied. Supplying none, or more than one, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>facilityId</code> - limits results to payments taken at a particular facility</li>
@@ -7318,7 +7463,7 @@ If the provider refuses the refund, or the call to it fails, nothing is refunded
 error code <code>8103</code>. You can retry it.</p>
 <p>If the payment has already been refunded, or a refund of it is already waiting for approval, the request is rejected
 with error code <code>8102</code>. A retry of a request that timed out is therefore safe.</p>
-<h3 id="required-properties-60">Required Properties</h3>
+<h3 id="required-properties-61">Required Properties</h3>
 <ul>
 <li><code>paymentId</code> - the ID of the payment, from <a href="#payments-search">Payments Search</a></li>
 <li><code>amount</code> - the amount to refund, in cents. It cannot exceed the payment's <code>amount</code></li>
@@ -7390,11 +7535,15 @@ which can't be refunded in Cubby, or the payment's facility is disabled</li>
             <span class="hljs-attr">&quot;leaseId&quot;</span>: <span class="hljs-string">&quot;lease_V4w64pjUwVK&quot;</span>,
             <span class="hljs-attr">&quot;unitId&quot;</span>: <span class="hljs-string">&quot;unit_GfNkzV4itfk&quot;</span>,
             <span class="hljs-attr">&quot;lienStartDate&quot;</span>: <span class="hljs-string">&quot;2024-03-01&quot;</span>,
+            <span class="hljs-attr">&quot;lienEndDate&quot;</span>: <span class="hljs-string">&quot;2024-03-20&quot;</span>,
             <span class="hljs-attr">&quot;status&quot;</span>: <span class="hljs-string">&quot;LISTED&quot;</span> | <span class="hljs-string">&quot;NO_BIDS&quot;</span> | <span class="hljs-string">&quot;SOLD&quot;</span> | <span class="hljs-string">&quot;PAYMENT_RECEIVED&quot;</span> | <span class="hljs-string">&quot;COMPLETE&quot;</span> | <span class="hljs-string">&quot;CANCELLED&quot;</span>,
             <span class="hljs-attr">&quot;winningBidderId&quot;</span>: <span class="hljs-string">&quot;cust_BqaN6zApXCH&quot;</span>,
             <span class="hljs-attr">&quot;bidAmount&quot;</span>: <span class="hljs-number">10000</span>,
             <span class="hljs-attr">&quot;remainingBid&quot;</span>: <span class="hljs-number">9000</span>,
-            <span class="hljs-attr">&quot;depositAmount&quot;</span>: <span class="hljs-number">5000</span>
+            <span class="hljs-attr">&quot;depositAmount&quot;</span>: <span class="hljs-number">5000</span>,
+            <span class="hljs-attr">&quot;cancellationReason&quot;</span>: <span class="hljs-string">&quot;LEASE_PAID&quot;</span> | <span class="hljs-string">&quot;MANUAL&quot;</span> | <span class="hljs-string">&quot;RESCHEDULED&quot;</span>,
+            <span class="hljs-attr">&quot;cancellationReasonNote&quot;</span>: <span class="hljs-string">&quot;Active duty&quot;</span>,
+            <span class="hljs-attr">&quot;cancelledBy&quot;</span>: <span class="hljs-string">&quot;user_HAfrnWiVEzm&quot;</span>
           }
         ]
       },
@@ -7428,7 +7577,7 @@ which can't be refunded in Cubby, or the payment's facility is disabled</li>
 }
 </code></pre>
 <p>Search for auctions by facility or auction ID</p>
-<h3 id="required-properties-61">Required Properties</h3>
+<h3 id="required-properties-62">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - limits results to auctions in a particular facility</li>
 <li>or</li>
@@ -7492,6 +7641,35 @@ Omitted when the facility collects the whole bid</li>
 <li><code>depositAmount</code> - the amount of the deposit charged to the winning bidder</li>
 </ul>
 </li>
+<li>
+<ul>
+<li><code>lienEndDate</code> - the date the lien was cancelled, in the facility's time zone. Set only when <code>status</code> is <code>CANCELLED</code></li>
+</ul>
+</li>
+<li>
+<ul>
+<li><code>cancellationReason</code> - why the lien was cancelled. Set only when <code>status</code> is <code>CANCELLED</code>, and omitted when
+unknown:
+<ul>
+<li><code>MANUAL</code> - a user cancelled the lien, or an API key cancelled it with <code>POST /v1/auctions/cancel-lien</code></li>
+<li><code>LEASE_PAID</code> - the lease's balance was cleared by a payment, waiver, credit or other balance adjustment</li>
+<li><code>RESCHEDULED</code> - the lease was moved to another auction</li>
+</ul>
+</li>
+</ul>
+</li>
+<li>
+<ul>
+<li><code>cancellationReasonNote</code> - the note entered when the lien was cancelled, or the reason given for moving the lease
+to another auction. Omitted when there is none</li>
+</ul>
+</li>
+<li>
+<ul>
+<li><code>cancelledBy</code> - the ID of the user or API key that cancelled the lien. Set only when <code>cancellationReason</code> is
+<code>MANUAL</code> or <code>RESCHEDULED</code></li>
+</ul>
+</li>
 </ul>
 <h3 id="auction-create">Auction Create</h3>
 <p><code>POST /v1/auctions/create</code></p>
@@ -7515,7 +7693,7 @@ Omitted when the facility collects the whole bid</li>
 }
 </code></pre>
 <p>Creates a new auction for a facility</p>
-<h3 id="required-properties-62">Required Properties</h3>
+<h3 id="required-properties-63">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - the ID of the facility to create the auction for</li>
 <li><code>auctionTime</code> - the date and time of the auction</li>
@@ -7534,7 +7712,7 @@ Omitted when the facility collects the whole bid</li>
 }
 </code></pre>
 <p>Starts the lien process for a lease, which may include sending lien notices to the tenant and alternative contacts</p>
-<h3 id="required-properties-63">Required Properties</h3>
+<h3 id="required-properties-64">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to start the lien process for</li>
 <li><code>auctionId</code> - the ID of the auction to include the lease in</li>
@@ -7550,10 +7728,16 @@ Omitted when the facility collects the whole bid</li>
 <p>Request Body — auctions/cancel-lien</p>
 </blockquote>
 <pre class="highlight tab tab-json"><code>{
-  <span class="hljs-attr">&quot;leaseId&quot;</span>: <span class="hljs-string">&quot;lease_V4w64pjUwVK&quot;</span>
+  <span class="hljs-attr">&quot;leaseId&quot;</span>: <span class="hljs-string">&quot;lease_V4w64pjUwVK&quot;</span>,
+  <span class="hljs-attr">&quot;note&quot;</span>: <span class="hljs-string">&quot;Active duty&quot;</span>
 }
 </code></pre>
 <p>Cancels the lien process for a lease which is in lien process but has not yet been settled and/or paid for</p>
+<h3 id="optional-properties-35">Optional Properties</h3>
+<ul>
+<li><code>note</code> - the note shown with the cancelled lien, at most 1024 characters. Returned as <code>cancellationReasonNote</code> by
+<a href="#auctions-search">Auctions Search</a></li>
+</ul>
 <h3 id="settle-auction">Settle auction</h3>
 <p><code>POST /v1/auctions/settle</code></p>
 <blockquote>
@@ -7622,7 +7806,7 @@ charged. The response carries the <code>balance</code> the bidder owes.</p>
 <code>PAYMENT_RECEIVED</code>. When the balance is zero, the auctioned lease moves to <code>PAYMENT_RECEIVED</code> straight away.</p>
 <p>The auction must have taken place. A request made before the day of the auction is rejected with a <code>400</code>, as is one
 for a lease that is not in the lien process, whose lien process was cancelled, or whose auction was already settled.</p>
-<h3 id="required-properties-64">Required Properties</h3>
+<h3 id="required-properties-65">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the auctioned lease</li>
 <li><code>outcome</code> - <code>SOLD</code> or <code>UNSOLD</code></li>
@@ -7638,7 +7822,7 @@ the shape of the customer <code>contact</code> returned by <a href="#customers-s
 </ul>
 <p>Exactly one of <code>winningBidderId</code> and <code>winningBidder</code> must be supplied. For <code>UNSOLD</code>, none of the properties below and
 none of <code>bidAmount</code>, <code>winningBidderId</code> and <code>winningBidder</code> may be supplied.</p>
-<h3 id="optional-properties-35">Optional Properties</h3>
+<h3 id="optional-properties-36">Optional Properties</h3>
 <ul>
 <li><code>remainingBid</code> - for a unit sold on an online auction platform that kept its fee: the part of the bid the facility
 collects, in cents. Must be greater than zero and less than <code>bidAmount</code></li>
@@ -7721,7 +7905,7 @@ it is refunded again from the Cubby app. A
 refund the payment provider declines at once returns a <code>400</code> and leaves the auction in <code>PAYMENT_RECEIVED</code>.</p>
 <p>While a refund of the bid or the deposit made outside this endpoint is pending, a call is rejected with a <code>400</code>,
 whether it asks to refund or to retain.</p>
-<h3 id="required-properties-65">Required Properties</h3>
+<h3 id="required-properties-66">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the auctioned lease</li>
 <li><code>depositAction</code> - what to do with the cleaning deposit: <code>REFUND</code> or <code>RETAIN</code>. Required when a deposit was charged, and
@@ -7788,7 +7972,7 @@ started. The exception is <code>pauseOverlock</code>, which lifts an overlock or
 </code></pre>
 <p>Returns the active delinquency exemptions for a lease, a customer, or a facility. Only active exemptions are
 returned. An exemption that has ended or has been removed is not returned.</p>
-<h3 id="required-properties-66">Required Properties</h3>
+<h3 id="required-properties-67">Required Properties</h3>
 <p>Exactly one of the following:</p>
 <ul>
 <li><code>leaseId</code> - returns the active exemption of a specific lease, or an empty list if the lease has none</li>
@@ -7796,7 +7980,7 @@ returned. An exemption that has ended or has been removed is not returned.</p>
 can access</li>
 <li><code>facilityId</code> - returns the active exemptions of every lease in a specific facility</li>
 </ul>
-<h3 id="response-properties-6">Response Properties</h3>
+<h3 id="response-properties-7">Response Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the exempted lease</li>
 <li><code>customerId</code> - the ID of the lease's customer</li>
@@ -7847,7 +8031,7 @@ created by your API key's user.</p>
 <p>A lease can hold only one active exemption. A create for a lease that already has one is rejected with a <code>400</code> and
 does not replace it. To change an exemption, use
 <a href="#delinquency-exemptions-update">Delinquency Exemptions Update</a>, which reads back the note as well.</p>
-<h3 id="required-properties-67">Required Properties</h3>
+<h3 id="required-properties-68">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to exempt</li>
 <li><code>reason</code> - one of <code>BANKRUPTCY</code>, <code>DECEASED</code>, <code>MILITARY_SERVICE</code>, <code>PAYMENT_ARRANGEMENT</code>, or <code>OTHER</code></li>
@@ -7857,7 +8041,7 @@ select which automated actions to pause. See
 <a href="#delinquency-exemptions-search">Delinquency Exemptions Search</a> for what each one does. At least one must be
 <code>true</code></li>
 </ul>
-<h3 id="optional-properties-36">Optional Properties</h3>
+<h3 id="optional-properties-37">Optional Properties</h3>
 <ul>
 <li><code>otherReason</code> - a description of the reason. Required when <code>reason</code> is <code>OTHER</code></li>
 <li><code>note</code> - free text kept with the exemption, shown to staff in the Cubby app</li>
@@ -7897,12 +8081,12 @@ already has; turning it off re-applies both immediately if the lease is still ov
 the next daily run. Changing <code>endDate</code> to a later date extends the exemption; there is no limit on how far.</p>
 <p>A file attached to the exemption's note from the dashboard is left untouched, and cannot be added or removed
 through this API. Clearing a note that carries one is rejected with a <code>400</code>.</p>
-<h3 id="required-properties-68">Required Properties</h3>
+<h3 id="required-properties-69">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose exemption to change. A lease with no active exemption is rejected with a
 <code>400</code></li>
 </ul>
-<h3 id="optional-properties-37">Optional Properties</h3>
+<h3 id="optional-properties-38">Optional Properties</h3>
 <ul>
 <li><code>reason</code> - one of <code>BANKRUPTCY</code>, <code>DECEASED</code>, <code>MILITARY_SERVICE</code>, <code>PAYMENT_ARRANGEMENT</code>, or <code>OTHER</code></li>
 <li><code>otherReason</code> - a description of the reason. Required when <code>reason</code> is <code>OTHER</code>, so clearing it while the reason
@@ -7932,7 +8116,7 @@ delinquency flow. For example, use this when a tenant re-enrolls in AutoPay befo
 is no longer returned by <a href="#delinquency-exemptions-search">Delinquency Exemptions Search</a>. If the exemption paused
 overlock, the lease is checked at once and is overlocked or locked out of the gate again if it is still overdue.
 Other automated actions resume from the next daily run.</p>
-<h3 id="required-properties-69">Required Properties</h3>
+<h3 id="required-properties-70">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose exemption to cancel. A lease with no active exemption is rejected with a
 <code>400</code></li>
@@ -7974,7 +8158,7 @@ Other automated actions resume from the next daily run.</p>
 }
 </code></pre>
 <p>Search for notes related to leases, customers, leads, units, or pricing groups.</p>
-<h3 id="required-properties-70">Required Properties</h3>
+<h3 id="required-properties-71">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - limits results to notes for a specific lease</li>
 <li>or</li>
@@ -7986,7 +8170,7 @@ Other automated actions resume from the next daily run.</p>
 <li>or</li>
 <li><code>pricingGroupId</code> - limits results to notes for a specific pricing group</li>
 </ul>
-<h3 id="response-properties-7">Response Properties</h3>
+<h3 id="response-properties-8">Response Properties</h3>
 <ul>
 <li><code>text</code> - the text of the note</li>
 <li><code>createdAt</code> - the date and time the note was created, as an ISO-8601 UTC timestamp (e.g. <code>2024-03-01T12:00:00.000000Z</code>)</li>
@@ -8007,7 +8191,7 @@ Other automated actions resume from the next daily run.</p>
 }
 </code></pre>
 <p>Creates a new note related to a lease, customer, lead, unit, or pricing group.</p>
-<h3 id="required-properties-71">Required Properties</h3>
+<h3 id="required-properties-72">Required Properties</h3>
 <ul>
 <li><code>text</code> - the text of the note</li>
 <li>and one of</li>
@@ -8082,7 +8266,7 @@ Other automated actions resume from the next daily run.</p>
 </code></pre>
 <p>Search for tasks by ID, facility, organization, unit, or customer, optionally narrowed by status, due date, or
 when the task last changed</p>
-<h3 id="required-properties-72">Required Properties</h3>
+<h3 id="required-properties-73">Required Properties</h3>
 <p>Exactly one of the following:</p>
 <ul>
 <li><code>taskId</code> - returns the single task with this ID</li>
@@ -8091,7 +8275,7 @@ when the task last changed</p>
 <li><code>unitId</code> - limits results to tasks for a specific unit</li>
 <li><code>customerId</code> - limits results to tasks for a specific customer</li>
 </ul>
-<h3 id="optional-properties-38">Optional Properties</h3>
+<h3 id="optional-properties-39">Optional Properties</h3>
 <ul>
 <li><code>status</code> - filters tasks by status; one of <code>OPEN</code>, <code>COMPLETED</code>, or <code>ARCHIVED</code></li>
 <li><code>due</code> - when <code>true</code>, filters to tasks whose due date has arrived, read in each task's facility timezone — so
@@ -8127,12 +8311,12 @@ endpoint are <code>facility</code>, <code>unit</code>, and <code>tenant</code></
 </code></pre>
 <p>Creates a new task at the specified facility and returns its <code>taskId</code>, for use with
 <a href="#tasks-update">Tasks Update</a> or the <code>taskId</code> scope on <a href="#tasks-search">Tasks Search</a></p>
-<h3 id="required-properties-73">Required Properties</h3>
+<h3 id="required-properties-74">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - the ID of the facility to create the task in</li>
 <li><code>title</code> - the title of the task</li>
 </ul>
-<h3 id="optional-properties-39">Optional Properties</h3>
+<h3 id="optional-properties-40">Optional Properties</h3>
 <ul>
 <li><code>description</code> - a description of the task</li>
 <li><code>dueDate</code> - the due date of the task (YYYY-MM-DD). Cannot be in the past, read in the facility's own timezone</li>
@@ -8160,11 +8344,11 @@ sent as <code>null</code> is cleared. Sending a whole open task back unchanged i
 be cleared — an explicit <code>null</code> for either is ignored — and <code>dueDate</code> cannot be cleared on a task that repeats.</p>
 <p>A task stays at the facility it was created in. Its assignees, attachments, team assignments and repeat settings
 are managed in the Cubby app and are preserved by this endpoint.</p>
-<h3 id="required-properties-74">Required Properties</h3>
+<h3 id="required-properties-75">Required Properties</h3>
 <ul>
 <li><code>taskId</code> - the ID of the task to update</li>
 </ul>
-<h3 id="optional-properties-40">Optional Properties</h3>
+<h3 id="optional-properties-41">Optional Properties</h3>
 <ul>
 <li><code>title</code> - the title of the task</li>
 <li><code>description</code> - a description of the task</li>
@@ -8335,7 +8519,7 @@ completion can return a task the client never created.</p>
 }
 </code></pre>
 <p>Generates a cash basis general ledger report for a facility over a specified time period.</p>
-<h3 id="required-properties-75">Required Properties</h3>
+<h3 id="required-properties-76">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - the ID of the facility to generate the report for</li>
 <li><code>startDate</code> - the start date for the report in <code>YYYY-MM-DD</code> format</li>
@@ -8637,6 +8821,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;unitId&quot;</span>: <span class="hljs-string">&quot;unit_G77Ba9sR8Cr&quot;</span>,
         <span class="hljs-attr">&quot;unitName&quot;</span>: <span class="hljs-string">&quot;IPFN723&quot;</span>,
         <span class="hljs-attr">&quot;account&quot;</span>: <span class="hljs-string">&quot;FEES&quot;</span>,
+        <span class="hljs-attr">&quot;deferred&quot;</span>: <span class="hljs-literal">false</span>,
         <span class="hljs-attr">&quot;mappedGlAccount&quot;</span>: <span class="hljs-string">&quot;&quot;</span>,
         <span class="hljs-attr">&quot;mappedGlAccountNumber&quot;</span>: <span class="hljs-string">&quot;&quot;</span>,
         <span class="hljs-attr">&quot;taxExempt&quot;</span>: <span class="hljs-literal">false</span>,
@@ -8657,6 +8842,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;unitId&quot;</span>: <span class="hljs-string">&quot;unit_G77Ba9sR8Cr&quot;</span>,
         <span class="hljs-attr">&quot;unitName&quot;</span>: <span class="hljs-string">&quot;IPFN723&quot;</span>,
         <span class="hljs-attr">&quot;account&quot;</span>: <span class="hljs-string">&quot;ACCOUNT_RECEIVABLE&quot;</span>,
+        <span class="hljs-attr">&quot;deferred&quot;</span>: <span class="hljs-literal">false</span>,
         <span class="hljs-attr">&quot;mappedGlAccount&quot;</span>: <span class="hljs-string">&quot;&quot;</span>,
         <span class="hljs-attr">&quot;mappedGlAccountNumber&quot;</span>: <span class="hljs-string">&quot;&quot;</span>,
         <span class="hljs-attr">&quot;taxExempt&quot;</span>: <span class="hljs-literal">false</span>,
@@ -8677,6 +8863,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;unitId&quot;</span>: <span class="hljs-string">&quot;unit_G77Ba9sR8Cr&quot;</span>,
         <span class="hljs-attr">&quot;unitName&quot;</span>: <span class="hljs-string">&quot;IPFN723&quot;</span>,
         <span class="hljs-attr">&quot;account&quot;</span>: <span class="hljs-string">&quot;DEPOSIT&quot;</span>,
+        <span class="hljs-attr">&quot;deferred&quot;</span>: <span class="hljs-literal">false</span>,
         <span class="hljs-attr">&quot;mappedGlAccount&quot;</span>: <span class="hljs-string">&quot;&quot;</span>,
         <span class="hljs-attr">&quot;mappedGlAccountNumber&quot;</span>: <span class="hljs-string">&quot;&quot;</span>,
         <span class="hljs-attr">&quot;taxExempt&quot;</span>: <span class="hljs-literal">false</span>,
@@ -8697,6 +8884,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;unitId&quot;</span>: <span class="hljs-string">&quot;unit_G77Ba9sR8Cr&quot;</span>,
         <span class="hljs-attr">&quot;unitName&quot;</span>: <span class="hljs-string">&quot;IPFN723&quot;</span>,
         <span class="hljs-attr">&quot;account&quot;</span>: <span class="hljs-string">&quot;ACCOUNT_RECEIVABLE&quot;</span>,
+        <span class="hljs-attr">&quot;deferred&quot;</span>: <span class="hljs-literal">false</span>,
         <span class="hljs-attr">&quot;mappedGlAccount&quot;</span>: <span class="hljs-string">&quot;&quot;</span>,
         <span class="hljs-attr">&quot;mappedGlAccountNumber&quot;</span>: <span class="hljs-string">&quot;&quot;</span>,
         <span class="hljs-attr">&quot;taxExempt&quot;</span>: <span class="hljs-literal">false</span>,
@@ -8719,6 +8907,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;accruesOn&quot;</span>: <span class="hljs-string">&quot;2024-01-01&quot;</span>,
         <span class="hljs-attr">&quot;accruesThrough&quot;</span>: <span class="hljs-string">&quot;2024-01-31&quot;</span>,
         <span class="hljs-attr">&quot;account&quot;</span>: <span class="hljs-string">&quot;RENT&quot;</span>,
+        <span class="hljs-attr">&quot;deferred&quot;</span>: <span class="hljs-literal">false</span>,
         <span class="hljs-attr">&quot;mappedGlAccount&quot;</span>: <span class="hljs-string">&quot;&quot;</span>,
         <span class="hljs-attr">&quot;mappedGlAccountNumber&quot;</span>: <span class="hljs-string">&quot;&quot;</span>,
         <span class="hljs-attr">&quot;taxExempt&quot;</span>: <span class="hljs-literal">false</span>,
@@ -8741,6 +8930,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;accruesOn&quot;</span>: <span class="hljs-string">&quot;2024-01-01&quot;</span>,
         <span class="hljs-attr">&quot;accruesThrough&quot;</span>: <span class="hljs-string">&quot;2024-01-31&quot;</span>,
         <span class="hljs-attr">&quot;account&quot;</span>: <span class="hljs-string">&quot;ACCOUNT_RECEIVABLE&quot;</span>,
+        <span class="hljs-attr">&quot;deferred&quot;</span>: <span class="hljs-literal">false</span>,
         <span class="hljs-attr">&quot;mappedGlAccount&quot;</span>: <span class="hljs-string">&quot;&quot;</span>,
         <span class="hljs-attr">&quot;mappedGlAccountNumber&quot;</span>: <span class="hljs-string">&quot;&quot;</span>,
         <span class="hljs-attr">&quot;taxExempt&quot;</span>: <span class="hljs-literal">false</span>,
@@ -8763,6 +8953,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;accruesOn&quot;</span>: <span class="hljs-string">&quot;2024-01-01&quot;</span>,
         <span class="hljs-attr">&quot;accruesThrough&quot;</span>: <span class="hljs-string">&quot;2024-01-31&quot;</span>,
         <span class="hljs-attr">&quot;account&quot;</span>: <span class="hljs-string">&quot;TAX_STATE&quot;</span>,
+        <span class="hljs-attr">&quot;deferred&quot;</span>: <span class="hljs-literal">false</span>,
         <span class="hljs-attr">&quot;mappedGlAccount&quot;</span>: <span class="hljs-string">&quot;&quot;</span>,
         <span class="hljs-attr">&quot;mappedGlAccountNumber&quot;</span>: <span class="hljs-string">&quot;&quot;</span>,
         <span class="hljs-attr">&quot;taxExempt&quot;</span>: <span class="hljs-literal">false</span>,
@@ -8785,6 +8976,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;accruesOn&quot;</span>: <span class="hljs-string">&quot;2024-01-01&quot;</span>,
         <span class="hljs-attr">&quot;accruesThrough&quot;</span>: <span class="hljs-string">&quot;2024-01-31&quot;</span>,
         <span class="hljs-attr">&quot;account&quot;</span>: <span class="hljs-string">&quot;ACCOUNT_RECEIVABLE&quot;</span>,
+        <span class="hljs-attr">&quot;deferred&quot;</span>: <span class="hljs-literal">false</span>,
         <span class="hljs-attr">&quot;mappedGlAccount&quot;</span>: <span class="hljs-string">&quot;&quot;</span>,
         <span class="hljs-attr">&quot;mappedGlAccountNumber&quot;</span>: <span class="hljs-string">&quot;&quot;</span>,
         <span class="hljs-attr">&quot;taxExempt&quot;</span>: <span class="hljs-literal">false</span>,
@@ -8807,6 +8999,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;accruesOn&quot;</span>: <span class="hljs-string">&quot;2024-01-01&quot;</span>,
         <span class="hljs-attr">&quot;accruesThrough&quot;</span>: <span class="hljs-string">&quot;2024-01-31&quot;</span>,
         <span class="hljs-attr">&quot;account&quot;</span>: <span class="hljs-string">&quot;TAX_LOCAL&quot;</span>,
+        <span class="hljs-attr">&quot;deferred&quot;</span>: <span class="hljs-literal">false</span>,
         <span class="hljs-attr">&quot;mappedGlAccount&quot;</span>: <span class="hljs-string">&quot;&quot;</span>,
         <span class="hljs-attr">&quot;mappedGlAccountNumber&quot;</span>: <span class="hljs-string">&quot;&quot;</span>,
         <span class="hljs-attr">&quot;taxExempt&quot;</span>: <span class="hljs-literal">false</span>,
@@ -8829,6 +9022,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;accruesOn&quot;</span>: <span class="hljs-string">&quot;2024-01-01&quot;</span>,
         <span class="hljs-attr">&quot;accruesThrough&quot;</span>: <span class="hljs-string">&quot;2024-01-31&quot;</span>,
         <span class="hljs-attr">&quot;account&quot;</span>: <span class="hljs-string">&quot;ACCOUNT_RECEIVABLE&quot;</span>,
+        <span class="hljs-attr">&quot;deferred&quot;</span>: <span class="hljs-literal">false</span>,
         <span class="hljs-attr">&quot;mappedGlAccount&quot;</span>: <span class="hljs-string">&quot;&quot;</span>,
         <span class="hljs-attr">&quot;mappedGlAccountNumber&quot;</span>: <span class="hljs-string">&quot;&quot;</span>,
         <span class="hljs-attr">&quot;taxExempt&quot;</span>: <span class="hljs-literal">false</span>,
@@ -8842,7 +9036,7 @@ completion can return a task the client never created.</p>
 }
 </code></pre>
 <p>Generates an accrual basis general ledger report for a facility over a specified time period.</p>
-<h3 id="required-properties-76">Required Properties</h3>
+<h3 id="required-properties-77">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - the ID of the facility to generate the report for</li>
 <li><code>startDate</code> - the start date for the report in <code>YYYY-MM-DD</code> format</li>
@@ -8852,6 +9046,10 @@ completion can return a task the client never created.</p>
 <li><code>M</code> - one month</li>
 </ul>
 </li>
+</ul>
+<h3 id="optional-properties-42">Optional Properties</h3>
+<ul>
+<li><code>useDailyAccrualAllocation</code> - when <code>true</code>, rent, insurance and other charges that cover a service period are recognized evenly across each day of that period. The report recognizes the days up to the end of the report window, and returns the part for the days after it on a separate line with <code>deferred</code> set to <code>true</code>. The daily amounts of a charge add up exactly to the charge. This matches the &quot;Use daily accrual allocation&quot; option of the Accrual General Ledger report in the Cubby app. Defaults to <code>false</code>, which recognizes the whole charge on the first day of its service period.</li>
 </ul>
 <h3 id="response-parameters-23">Response Parameters</h3>
 <p>The response contains an array of journal entry line items, each of which contains the following fields:</p>
@@ -9057,6 +9255,7 @@ completion can return a task the client never created.</p>
 <li><code>RETAIL_SALES</code> - Retail Sales</li>
 </ul>
 </li>
+<li><code>deferred</code> - <code>true</code> when the line is the deferred part of <code>account</code>: revenue billed in or before the report window for days after it. A deferred line has the same <code>id</code> as the line that recognizes the rest of the charge. When revenue deferred in an earlier period is recognized in the report window, the deferred line reverses it with the opposite <code>debit</code> or <code>credit</code></li>
 <li><code>mappedGlAccount</code> - the mapped GL account for the journal entry, if such a mapping exists for the facility</li>
 <li><code>mappedGlAccountNumber</code> - the mapped GL account number for the journal entry, if such a mapping exists for the facility</li>
 <li><code>taxExempt</code> - a boolean indicating if the journal entry is tax exempt</li>
@@ -9253,11 +9452,11 @@ completion can return a task the client never created.</p>
 }
 </code></pre>
 <p>Generates an aged receivables report for one or more facilities.</p>
-<h3 id="required-properties-77">Required Properties</h3>
+<h3 id="required-properties-78">Required Properties</h3>
 <ul>
 <li><code>facilityIds</code> - an array of facility IDs to generate the report for</li>
 </ul>
-<h3 id="optional-properties-41">Optional Properties</h3>
+<h3 id="optional-properties-43">Optional Properties</h3>
 <ul>
 <li><code>throughDate</code> - the date to compute the aging buckets as of; defaults to the facility's current date</li>
 <li><code>expansions</code> - an array of strings which can be used to include additional data in the response; the only supported
@@ -9473,7 +9672,7 @@ only <code>outstandingAmount</code> and <code>range</code> (<code>RANGE_UNKNOWN<
 }
 </code></pre>
 <p>Generates a rent roll report for one or more facilities.</p>
-<h3 id="required-properties-78">Required Properties</h3>
+<h3 id="required-properties-79">Required Properties</h3>
 <ul>
 <li><code>facilityIds</code> - an array of facility IDs to generate the report for</li>
 <li><code>throughDate</code> - the date through which to calculate rent due in <code>YYYY-MM-DD</code> format</li>
@@ -9597,7 +9796,7 @@ lease's cycle; the two differ only for a lease on a different cycle than its fac
 }
 </code></pre>
 <p>Generates a merchant services disbursements report for one or more facilities over a specified time period. The report includes batch-level settlement summaries and individual transaction details from configured payment providers (Stripe, Payabli).</p>
-<h3 id="required-properties-79">Required Properties</h3>
+<h3 id="required-properties-80">Required Properties</h3>
 <ul>
 <li><code>facilityIds</code> - an array of facility IDs to generate the report for</li>
 <li><code>startDate</code> - the start date for the report in <code>YYYY-MM-DD</code> format</li>
@@ -9646,7 +9845,7 @@ lease's cycle; the two differ only for a lease on a different cycle than its fac
 <li><code>date</code> - the date of the transaction in <code>YYYY-MM-DD</code> format</li>
 <li><code>amount</code> - the transaction amount in cents</li>
 <li><code>payabliStatus</code> - <em>(Payabli only)</em> the transaction status as reported by Payabli: <code>AUTHORIZED</code>, <code>APPROVED</code>, <code>DECLINED_BY_PROCESSOR</code>, <code>DECLINED_BY_TECHNICAL_ERROR</code>, <code>VOIDED</code>, <code>FAILED</code>, <code>INITIATED</code></li>
-<li><code>status</code> - the transaction status in Cubby: <code>NEW</code>, <code>INITIATED</code>, <code>PENDING</code>, <code>APPROVED</code>, <code>DECLINED</code>, <code>ERROR</code>, <code>FAILED</code>, <code>VOIDED</code>, <code>CANCELING</code>, <code>VOIDING</code>, <code>APPROVING</code></li>
+<li><code>status</code> - the transaction status in Cubby: <code>NEW</code>, <code>INITIATED</code>, <code>PENDING</code>, <code>APPROVED</code>, <code>DECLINED</code>, <code>ERROR</code>, <code>FAILED</code>, <code>VOIDED</code>, <code>CANCELING</code>, <code>VOIDING</code>, <code>APPROVING</code>, <code>AWAITING_CAPTURE</code></li>
 <li><code>type</code> - the type of transaction: <code>SALE</code>, <code>REFUND</code>, <code>FAILURE</code></li>
 <li><code>customerId</code> - the ID of the customer associated with the transaction</li>
 <li><code>customerName</code> - the name of the customer associated with the transaction</li>
@@ -9731,13 +9930,13 @@ Cubby, for example.</li>
 }
 </code></pre>
 <p>Search for storefront-visible facilities by facility or organization</p>
-<h3 id="required-properties-80">Required Properties</h3>
+<h3 id="required-properties-81">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - limits results to a specific facility</li>
 <li>or</li>
 <li><code>organizationId</code> - limits results to facilities in a specific organization</li>
 </ul>
-<h3 id="optional-properties-42">Optional Properties</h3>
+<h3 id="optional-properties-44">Optional Properties</h3>
 <ul>
 <li><code>expansions</code> - an array of strings which can be used to include additional data in the response; supported for this
 endpoint are <code>organization</code> and <code>schedules</code></li>
@@ -9820,13 +10019,13 @@ from your own site, create a lead with <a href="#leads-create">Leads Create</a>.
 (<code>customerId</code> or a <code>customer</code> object), <code>source</code> set to <code>WAITLIST_FORM</code>, <code>pricingGroupId</code> and
 <code>targetMoveInDate</code>. The lead triggers the same new-lead notification as a storefront sign-up.
 <a href="#leads-search">Leads Search</a> reports its <code>origin</code> as <code>API</code>.</p>
-<h3 id="required-properties-81">Required Properties</h3>
+<h3 id="required-properties-82">Required Properties</h3>
 <ul>
 <li><code>pricingGroupId</code> - limits results to a specific pricing group</li>
 <li>or</li>
 <li><code>facilityId</code> - limits results to pricing groups in a particular facility</li>
 </ul>
-<h3 id="optional-properties-43">Optional Properties</h3>
+<h3 id="optional-properties-45">Optional Properties</h3>
 <ul>
 <li><code>expansions</code> - an array of strings which can be used to include additional data in the response; supported for this
 endpoint are <code>discounts</code></li>
@@ -9867,7 +10066,7 @@ allows overbooking). It is <code>false</code> exactly when <code>rentableUnits</
 }
 </code></pre>
 <p>Sends an SMS message to a customer</p>
-<h3 id="required-properties-82">Required Properties</h3>
+<h3 id="required-properties-83">Required Properties</h3>
 <ul>
 <li><code>customerId</code> - the ID of the customer to send the message to</li>
 <li><code>facilityId</code> - the ID of the facility to send the message from</li>
@@ -9937,7 +10136,7 @@ name. The links expire 7 days after the email is sent.</p>
   --form <span class="hljs-string">&#x27;attachments=@invoice.pdf&#x27;</span> \
   --form <span class="hljs-string">&#x27;attachments=@receipt.pdf&#x27;</span>
 </code></pre>
-<h3 id="required-properties-83">Required Properties</h3>
+<h3 id="required-properties-84">Required Properties</h3>
 <p>The following fields belong inside the JSON <code>request</code> part:</p>
 <ul>
 <li><code>customerId</code> - the ID of the customer to send the message to</li>
