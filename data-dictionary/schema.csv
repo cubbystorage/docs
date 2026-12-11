@@ -352,6 +352,8 @@ analytics,calls,call_type,STRING,"The call's type as the app records it: SPAM (s
 analytics,calls,caller_phone,STRING,The phone number of the caller.
 analytics,calls,campaign_label,STRING,"Name of the marketing (tracking) number the call came in on, captured when the call was received. NULL when the call did not come through a named marketing number. See marketing_numbers."
 analytics,calls,communication_direction,STRING,Whether the call is inbound or outbound.
+analytics,calls,contact_count,INT64,"How many contacts are linked to the call. 0 when none, 1 for an unambiguous match. Above 1, contact_id is one of several possible customers."
+analytics,calls,contact_id,STRING,"The customer the call is linked to. Joins to contacts.contact_id. Set when the app matched the caller's number to a contact, when an outbound call was placed to a contact, or when someone used Assign customer on the call. When several contacts are linked (usually contacts sharing a phone number), this is the one with the lowest internal id, the same one the app picks; see contact_count. NULL when the call is not linked to any customer."
 analytics,calls,created_at,DATETIME,Timestamp when the call record was created in the system.
 analytics,calls,ended_at,DATETIME,Timestamp when the call ended.
 analytics,calls,ended_by,STRING,"Who ended the call, as recorded by the phone system: CUSTOMER, AGENT, AI_AGENT, SYSTEM, FORWARDED or UNKNOWN. Recorded from 2026-11-12; NULL for earlier calls."
@@ -457,6 +459,7 @@ analytics,cubby_events,unit_id,STRING,"The unit associated with this event, if a
 analytics,cubby_events,updated_at,DATETIME,Timestamp when the event record was last updated.
 analytics,customer_touches,,TABLE,"Materialized customer-touches table. Contains one row per customer touchpoint, linking GA session data to contacts and leases to attribute marketing source at the individual customer level. Enriched with contact, lease, lead, and organisation context. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
 analytics,customer_touches,action,STRING,"The specific action the customer took (e.g., form_submit, checkout_started)."
+analytics,customer_touches,channel,STRING,"The visit's channel as Cubby classified it, named like Google Analytics' default channel groups (e.g., Paid Search, Organic Social, Email, Direct). Filled only for touches created through the external API with attribution."
 analytics,customer_touches,contact_id,STRING,The contact who performed this action. Joins to contact.contact_id.
 analytics,customer_touches,created_at,DATETIME,Timestamp when the touch was recorded.
 analytics,customer_touches,ga_session,STRING,The Google Analytics session identifier for this touch. Joins to ga_events via ga_session_id.
@@ -464,7 +467,16 @@ analytics,customer_touches,gclid,STRING,"Google Click ID from a paid search ad c
 analytics,customer_touches,lead_id,STRING,"The lead associated with this touch, if applicable. Joins to leads.lead_id."
 analytics,customer_touches,lease_id,STRING,"The lease associated with this touch, if applicable. Joins to leases.lease_id."
 analytics,customer_touches,org_id,STRING,The organization identifier. Common filter field.
+analytics,customer_touches,site_ga_client_id,STRING,"The client ID from the website's own Google Analytics, not Cubby's (user_pseudo_id in that property's BigQuery export). Does not join to ga_events. Filled only for touches created through the external API with attribution."
+analytics,customer_touches,site_ga_session_id,STRING,"The session ID from the website's own Google Analytics, not Cubby's (the ga_session_id event parameter in that property's BigQuery export). Join on it together with site_ga_client_id; it does not join to ga_events. Filled only for touches created through the external API with attribution."
 analytics,customer_touches,source,STRING,"The marketing source/channel of this touch (e.g., google, direct, email)."
+analytics,customer_touches,traffic_medium,STRING,"The visit's medium as Cubby classified it (e.g., cpc, organic, referral, direct). Filled only for touches created through the external API with attribution."
+analytics,customer_touches,traffic_source,STRING,"The visit's source as Cubby classified it (e.g., google, (direct), news.example.org). Filled only for touches created through the external API with attribution."
+analytics,customer_touches,utm_campaign,STRING,The utm_campaign of the visit's landing page. Filled only for touches created through the external API with attribution.
+analytics,customer_touches,utm_content,STRING,The utm_content of the visit's landing page. Filled only for touches created through the external API with attribution.
+analytics,customer_touches,utm_medium,STRING,The utm_medium of the visit's landing page. Filled only for touches created through the external API with attribution.
+analytics,customer_touches,utm_source,STRING,"The utm_source of the visit's landing page. Filled only for touches created through the external API with attribution; NULL for storefront touches, whose visit data is in ga_events."
+analytics,customer_touches,utm_term,STRING,The utm_term of the visit's landing page. Filled only for touches created through the external API with attribution.
 analytics,date_dim,,TABLE,Calendar date dimension from 1900-01-01 through 2200-12-31. One row per date.
 analytics,date_dim,date,DATE,The calendar date. Primary key.
 analytics,date_dim,date_int,INT64,"Integer representation of the date in YYYYMMDD format, useful for numeric comparisons and partitioning."
@@ -863,7 +875,7 @@ analytics,leads,first_touch_action,STRING,The first on-site action taken by this
 analytics,leads,first_touch_source,STRING,The first marketing touchpoint source for this lead.
 analytics,leads,ga_session,STRING,The GA session identifier. Joins to ga_events and customer_touches.
 analytics,leads,ga_session_id,STRING,Alternate string format of the GA session ID.
-analytics,leads,ga_source,STRING,The GA traffic medium associated with the lead's originating session. Offline means no GA Session matched.
+analytics,leads,ga_source,STRING,"The visitor's first GA traffic medium, read from the lead's originating GA session. Offline means no GA Session matched."
 analytics,leads,ins_coverage_level,NUMERIC,Coverage amount of the insurance or protection plan quoted to the lead. NULL when none was selected.
 analytics,leads,ins_coverage_type,STRING,"The coverage the lead chose for their quote: ORGANISATION (the operator's plan, see ins_coverage_level), PRIVATE_POLICY (their own insurance) or NONE. Same values as leases.ins_coverage_type."
 analytics,leads,ins_premium,NUMERIC,Monthly premium of the insurance or protection plan quoted to the lead. NULL when none was selected.
@@ -871,7 +883,7 @@ analytics,leads,last_activity_at,DATETIME,"Timestamp (facility local time) of th
 analytics,leads,lead_id,STRING,Unique identifier for the lead.
 analytics,leads,lead_source,STRING,"The source channel of the lead (e.g., organic, paid, referral)."
 analytics,leads,legacy_id,STRING,"The lead's identifier in the operator's previous management software, kept from the data migration. NULL for leads created in Cubby."
-analytics,leads,marketing_source,STRING,"Marketing channel attributed to the lead (e.g., WALK_IN, DIGITAL_AD, CALL, REFERRAL, SEARCH_ENGINE)"
+analytics,leads,marketing_source,STRING,"Marketing channel attributed to the lead: the visitor's first GA traffic medium, else the medium Cubby classified for its first touch (e.g., cpc, organic, direct), else the lead source (e.g., WALK_IN, CALL, REFERRAL)"
 analytics,leads,message,STRING,The message the prospect left with their inquiry (for example from a contact form or reservation). Free text; NULL when none.
 analytics,leads,org_id,STRING,The organization identifier. Common filter field.
 analytics,leads,origin,STRING,"Channel or interface where the lead was originally created (e.g., Manager, WEBSITE, CONTACT_FORM, ABANDONED_CHECKOUT)"
