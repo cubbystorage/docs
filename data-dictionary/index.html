@@ -805,14 +805,14 @@
       -->
       <section class="cl-upcoming" id="cl-upcoming">
         <h2><a href="#cl-upcoming">Upcoming changes</a></h2>
-        <ul>
-          <li><strong>December 4, 2026:</strong> <code>sparefoot_reservations</code> will be retired. Use <code>market_aggregator_reservations</code>, which has the same columns (see <a href="#cl-2026-11-20">November 20</a>).</li>
-        </ul>
+        <p>No upcoming changes.</p>
       </section>
 
       <div class="cl-dates">
         <div class="cl-dates-label">Jump to</div>
         <ul>
+          <li><a href="#cl-2026-12-11">December 11, 2026</a></li>
+          <li><a href="#cl-2026-12-09">December 9, 2026</a></li>
           <li><a href="#cl-2026-12-08">December 8, 2026</a></li>
           <li><a href="#cl-2026-12-04">December 4, 2026</a></li>
           <li><a href="#cl-2026-11-30">November 30, 2026</a></li>
@@ -830,6 +830,34 @@
           <li><a href="#cl-2026-10-23">October 23, 2026</a></li>
         </ul>
       </div>
+
+      <section class="cl-entry" id="cl-2026-12-11">
+        <h2><a href="#cl-2026-12-11">December 11, 2026</a></h2>
+
+        <h3>New columns</h3>
+        <ul>
+          <li><a onclick="filterTable('calls')"><code>calls</code></a>: <code>contact_id</code>, the customer the call is linked to (joins to <code>contacts.contact_id</code>), and <code>contact_count</code>, how many contacts are linked to it. A call is linked when the app matched the caller&rsquo;s number to a contact, when an outbound call was placed to a contact, or when someone used Assign customer on the call. When several contacts are linked (usually contacts sharing a phone number), <code>contact_id</code> is the one the app picks and <code>contact_count</code> is above 1. Both are NULL and 0 when the call isn&rsquo;t linked to anyone.</li>
+        </ul>
+
+        <h3>Removed</h3>
+        <ul>
+          <li><code class="cl-retired">sparefoot_reservations</code> has been retired, as announced on <a href="#cl-2026-11-20">November 20</a>. Use <a onclick="filterTable('market_aggregator_reservations')"><code>market_aggregator_reservations</code></a>, which has the same columns.</li>
+        </ul>
+      </section>
+
+      <section class="cl-entry" id="cl-2026-12-09">
+        <h2><a href="#cl-2026-12-09">December 9, 2026</a></h2>
+
+        <h3>New columns</h3>
+        <ul>
+          <li><a onclick="filterTable('customer_touches')"><code>customer_touches</code></a>: visit attribution for touches created through the external API: <code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>utm_term</code> and <code>utm_content</code> from the landing page; <code>traffic_source</code>, <code>traffic_medium</code> and <code>channel</code> as Cubby classified the visit; and <code>site_ga_client_id</code> and <code>site_ga_session_id</code> from the website&rsquo;s own Google Analytics. These are NULL for storefront touches, whose visit data is in <code>ga_events</code>. The <code>site_ga_*</code> IDs come from the website&rsquo;s GA property, not Cubby&rsquo;s, so they don&rsquo;t join to <code>ga_events</code>.</li>
+        </ul>
+
+        <h3>Changed</h3>
+        <ul>
+          <li><a onclick="filterTable('leads')"><code>leads</code></a>: when no GA session matches, <code>marketing_source</code> now falls back to the medium Cubby classified for the lead&rsquo;s first touch (e.g., cpc, organic, direct) before the lead source. Leads created through the external API with attribution now show their medium instead of the lead source.</li>
+        </ul>
+      </section>
 
       <section class="cl-entry" id="cl-2026-12-08">
         <h2><a href="#cl-2026-12-08">December 8, 2026</a></h2>
@@ -1081,7 +1109,7 @@
           <li><code>workflow_runs</code>: one row per run of an automated workflow (the texts, emails and tasks triggered by an overdue lease, a new lead or reservation, or a move-in or move-out), with the lease or lead that started it and how far it got. Emails, SMS and tasks sent by a run carry its <code>workflow_run_id</code>.</li>
           <li><code>ai_call_outcomes</code>: one row per call answered by the AI voice agent, with what it got done: leads and leases created, move-outs scheduled, and handoffs to staff or the payment line.</li>
           <li><code>call_center_reservations</code>: one row each time the call-center queue offered a call to an agent, with the queue, the agent, whether they accepted, and any transfer. A call that rings several agents has several rows.</li>
-          <li><code class="cl-retired">sparefoot_reservations</code>: one row per reservation booked through the SpareFoot marketplace, linked to the lead it created. Renter contact details are not included; join to <code>leads</code> for them. <strong>Note: Table replaced with &ldquo;market_aggregator_reservations&rdquo; on Nov 20 (see <a href="#cl-2026-11-20">entry for Nov 20</a>). &ldquo;sparefoot_reservations&rdquo; will be retired on Dec 4.</strong></li>
+          <li><code class="cl-retired">sparefoot_reservations</code>: one row per reservation booked through the SpareFoot marketplace, linked to the lead it created. Renter contact details are not included; join to <code>leads</code> for them. <strong>Note: Table replaced with &ldquo;market_aggregator_reservations&rdquo; on Nov 20 (see <a href="#cl-2026-11-20">entry for Nov 20</a>) and retired on Dec 11 (see <a href="#cl-2026-12-11">entry for Dec 11</a>).</strong></li>
           <li><code>value_pricing_strategy_tiers</code>: one row per tier (LOWEST, MEDIUM, HIGHEST) of each value pricing strategy, with the tier&rsquo;s name, price increase and listed benefits.</li>
         </ul>
 
@@ -2616,11 +2644,11 @@ lease_auctions:{g:'lien',c:'auction_id|S|f|auctions;bid|N|;created_at|DT|;deposi
 lien_notices:{g:'lien',c:'contact_id|S|f|contacts;contact_type|S|;facility_id|S|f|facilities;facility_name|S|;lease_auction_id|S|f|lease_auctions;lease_id|S|f|leases;lien_notice_id|I|p;mail_error_reason|S|;mail_status|S|;mailed_at|DT|;mailing_class|S|;notice_round|S|;notice_type|S|;org_id|S|;sent_at|DT|;usps_tracking_number|S|;usps_tracking_url|S|'},
 contacts:{g:'crm',c:'address|S|;address2|S|;city|S|;company_name|S|;contact_id|S|p;country|S|;created_at|DT|;date_of_birth|D|;email|S|;email_comm_preference|S|;email_comm_preference_source|S|;is_email_undeliverable|I|;is_military|B|;is_sms_undeliverable|I|;lead_source|S|;lead_status|S|;legacy_id|S|;name|S|;org_id|S|;phone|S|;secondary_phone|S|;sms_comm_preference|S|;sms_comm_preference_source|S|;state|S|;updated_at|DT|;zip|S|'},
 leads:{g:'crm',c:'age_of_lead_minutes|I|;contact_id|S|f|contacts;contact_name|S|;converted_by|S|;converted_by_manager_id|S|f|managers;converted_datetime|DT|;converted_lease_id|S|f|leases;created_at|DT|;created_by|S|;created_by_manager_id|S|f|managers;custom_rate|N|;custom_source|S|;discount_strategy_ids|S|;discount_strategy_names|S|;facility_id|S|f|facilities;facility_name|S|;first_touch_action|S|;first_touch_source|S|;ga_session|S|f|ga_events;ga_session_id|S|;ga_source|S|;ins_coverage_level|N|;ins_coverage_type|S|;ins_premium|N|;last_activity_at|DT|;lead_id|S|p;lead_source|S|;legacy_id|S|;marketing_source|S|;message|S|;org_id|S|;origin|S|;pg_features|J|;pg_id|S|f|pricing_group;pg_name|S|;phone_call_child_id|I|f|call_child;rate_quoted|N|;rate_type|S|;reserved_at|DT|;source|S|;status|S|;target_move_in_date|D|;time_to_convert|I|;time_to_unqualified|I|;unit_id|S|f|units;unqualified_at|DT|;updated_at|DT|;value_pricing_tier|S|'},
-customer_touches:{g:'crm',c:'action|S|;contact_id|S|f|contacts;created_at|DT|;ga_session|S|f|ga_events;gclid|S|;lead_id|S|f|leads;lease_id|S|f|leases;org_id|S|;source|S|'},
+customer_touches:{g:'crm',c:'action|S|;channel|S|;contact_id|S|f|contacts;created_at|DT|;ga_session|S|f|ga_events;gclid|S|;lead_id|S|f|leads;lease_id|S|f|leases;org_id|S|;site_ga_client_id|S|;site_ga_session_id|S|;source|S|;traffic_medium|S|;traffic_source|S|;utm_campaign|S|;utm_content|S|;utm_medium|S|;utm_source|S|;utm_term|S|'},
 ga_events:{g:'crm',c:'device_category|S|;ecommerce_purchase_revenue|FL|;ecommerce_transaction_id|S|;event_date|D|;event_name|S|;event_timestamp|I|;ga_event_id|S|p;ga_session_id|I|;geo_city|S|;geo_continent|S|;geo_country|S|;geo_metro|S|;geo_region|S|;hostname|S|;org_id|S|;traffic_source_medium|S|;traffic_source_name|S|;traffic_source_source|S|'},
-sparefoot_reservations:{g:'crm',c:'created_at|DT|;depth|N|;facility_id|S|f|facilities;facility_name|S|;features|S|;lead_id|S|f|leads;move_in_confirm_requested_at|DT|;move_in_date|D|;org_id|S|;price|N|;reservation_code|S|;reserved_at|DT|;sparefoot_reservation_id|I|p;sparefoot_reservation_number|I|;status|S|;updated_at|DT|;width|N|'},
+market_aggregator_reservations:{g:'crm',c:'created_at|DT|;depth|N|;facility_id|S|f|facilities;facility_name|S|;features|S|;lead_id|S|f|leads;move_in_confirm_requested_at|DT|;move_in_date|D|;org_id|S|;price|N|;reservation_code|S|;reserved_at|DT|;sparefoot_reservation_id|I|p;sparefoot_reservation_number|I|;status|S|;updated_at|DT|;width|N|'},
 call_center_reservations:{g:'crm',c:'accepted_at|DT|;call_center_reservation_id|I|p;call_child_id|I|f|call_child;call_id|I|f|calls;created_at|DT|;direction|S|;end_reason|S|;ended_at|DT|;facility_id|S|f|facilities;facility_name|S|;manager_id|S|f|managers;manager_name|S|;offered_at|DT|;org_id|S|;queue_name|S|;status|S|;team_name|S|;transfer_initiated_by_manager_id|S|f|managers;transfer_initiated_by_manager_name|S|;transfer_mode|S|;transfer_started_at|DT|;transfer_status|S|;updated_at|DT|;wrapup_at|DT|'},
-calls:{g:'comm',c:'call_id|I|p;caller_phone|S|;campaign_label|S|;communication_direction|S|;created_at|DT|;ended_at|DT|;facility_id|S|f|facilities;facility_name|S|;forwarded_from|S|;option_selected_type|S|;org_id|S|;outcomes|S|;purpose|S|;recipient_phone|S|;started_at|DT|;status|S|;summary|S|;support_phone|S|;topics|S|;updated_at|DT|'},
+calls:{g:'comm',c:'call_id|I|p;caller_phone|S|;campaign_label|S|;communication_direction|S|;contact_count|I|;contact_id|S|f|contacts;created_at|DT|;ended_at|DT|;facility_id|S|f|facilities;facility_name|S|;forwarded_from|S|;option_selected_type|S|;org_id|S|;outcomes|S|;purpose|S|;recipient_phone|S|;started_at|DT|;status|S|;summary|S|;support_phone|S|;topics|S|;updated_at|DT|'},
 call_child:{g:'comm',c:'abandoned|B|;agent_type|S|;answered_at|DT|;call_child_id|I|p;call_id|I|f|calls;call_script|S|;communication_direction|S|;duration|I|;facility_id|S|f|facilities;facility_name|S|;has_recording|B|;manager_id|S|f|managers;manager_name|S|;org_id|S|;parent_started_at|DT|;scores|J|;started_at|DT|;status|S|;transcription|J|;wait_time|I|'},
 ai_call_outcomes:{g:'comm',c:'call_child_id|I|f|call_child;call_duration_seconds|I|;call_id|I|f|calls;created_at|DT|;facility_id|S|f|facilities;facility_name|S|;handoff_destination|S|;is_human_handoff|B|;is_lead_created|B|;is_lease_created|B|;is_move_out_scheduled|B|;is_payment_handoff|B|;org_id|S|;updated_at|DT|;who_hung_up|S|'},
 call_agent_availability:{g:'comm',c:'day|D|;manager_id|S|f|managers;manager_name|S|;org_id|S|;status_name|S|;status_raw|S|;time_zone|S|;total_duration_seconds|I|'},
@@ -2646,7 +2674,7 @@ access_log:{g:'comm',c:'code|S|;contact_id|S|f|contacts;created_at|DT|;device_na
 ['payments','payment_methods','payment_requests','book_entries'],
 ['payouts','retail_sales','auctions','lease_auctions','lien_notices'],
 ['contacts','leads','customer_touches','ga_events'],
-['sparefoot_reservations','call_center_reservations','calls','call_child'],
+['market_aggregator_reservations','call_center_reservations','calls','call_child'],
 ['ai_call_outcomes','call_agent_availability','sms','sms_conversations','sms_conversation_resolutions','emails'],
 ['workflow_runs','tasks','manager_notes','cubby_events','access_log']
  ];
