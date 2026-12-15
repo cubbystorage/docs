@@ -8291,7 +8291,7 @@ endpoint are <code>facility</code>, <code>unit</code>, and <code>tenant</code></
   <span class="hljs-attr">&quot;description&quot;</span>: <span class="hljs-string">&quot;Check for water damage after recent storm&quot;</span>,
   <span class="hljs-attr">&quot;dueDate&quot;</span>: <span class="hljs-string">&quot;2026-03-01&quot;</span>,
   <span class="hljs-attr">&quot;customerId&quot;</span>: <span class="hljs-string">&quot;cust_BqaN6zApXCH&quot;</span>,
-  <span class="hljs-attr">&quot;unitId&quot;</span>: <span class="hljs-string">&quot;unit_GfNkzV4itfk&quot;</span>
+  <span class="hljs-attr">&quot;assignedManagerIds&quot;</span>: [<span class="hljs-string">&quot;user_4a2da7d271a&quot;</span>]
 }
 </code></pre>
 <blockquote>
@@ -8317,6 +8317,13 @@ endpoint are <code>facility</code>, <code>unit</code>, and <code>tenant</code></
 <li><code>dueDate</code> - the due date of the task (YYYY-MM-DD). Cannot be in the past, read in the facility's own timezone</li>
 <li><code>customerId</code> - the ID of the customer to associate the task with</li>
 <li><code>unitId</code> - the ID of the unit to associate the task with; a task carries a customer or a unit, not both</li>
+<li><code>assignedManagerIds</code> - an array of manager IDs to assign the task to, using the <code>managerId</code> values from
+<a href="#managers-search">Managers Search</a>. Each manager needs <code>Task</code> in their <code>manage</code> permissions for the task's
+facility, or the request is rejected with a <code>400</code> and no task is created. An ID that does not match a manager is
+skipped without an error, so the task can be created with fewer assignees than were sent; an ID without the
+<code>user_</code> prefix is rejected with a <code>400</code>. Assigned managers are notified as when a task is assigned in the
+Cubby app. Assignees cannot yet be changed through <a href="#tasks-update">Tasks Update</a> or read back through
+<a href="#tasks-search">Tasks Search</a></li>
 </ul>
 <h3 id="tasks-update">Tasks Update</h3>
 <p><code>POST /v1/tasks/update</code></p>
