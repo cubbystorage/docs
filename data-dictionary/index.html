@@ -678,6 +678,7 @@
       <div class="toc-section-label">Documentation</div>
       <a href="../api/" class="toc-link">API Reference</a>
       <a href="../data-dictionary/" id="nav-dict" class="toc-link" onclick="showIntro();return false;">Data Warehouse</a>
+      <a href="../connector/" class="toc-link">Cubby Connector</a>
       <a href="../make-webhooks/" class="toc-link">Make.com Integration</a>
       <a href="../storefront-css/" class="toc-link">Storefront CSS</a>
       <hr class="toc-divider">
@@ -811,6 +812,7 @@
       <div class="cl-dates">
         <div class="cl-dates-label">Jump to</div>
         <ul>
+          <li><a href="#cl-2026-12-18">December 18, 2026</a></li>
           <li><a href="#cl-2026-12-11">December 11, 2026</a></li>
           <li><a href="#cl-2026-12-09">December 9, 2026</a></li>
           <li><a href="#cl-2026-12-08">December 8, 2026</a></li>
@@ -830,6 +832,37 @@
           <li><a href="#cl-2026-10-23">October 23, 2026</a></li>
         </ul>
       </div>
+
+      <section class="cl-entry" id="cl-2026-12-18">
+        <h2><a href="#cl-2026-12-18">December 18, 2026</a></h2>
+
+        <h3>New columns</h3>
+        <ul>
+          <li><a onclick="filterTable('customer_touches')"><code>customer_touches</code></a> and <a onclick="filterTable('leads')"><code>leads</code></a>: <code>user_pseudo_id</code>, the GA4 browser ID of the visit that made the touch (for leads, the first touch). Join to <code>ga_events</code> on <code>org_id</code>, <code>user_pseudo_id</code> and <code>ga_session_id</code>. NULL for older and non-storefront touches, which didn&rsquo;t record it.</li>
+          <li><a onclick="filterTable('leases')"><code>leases</code></a>: <code>lease_max_yearly_increase_pct</code>, the maximum yearly rent increase as a whole-number percentage (10 means 10%), copied from the pricing group when the lease was created, and <code>lease_max_rental_rate_first_year</code>, the highest rent allowed in the lease&rsquo;s first 12 months, as used by rate-increase caps such as California&rsquo;s. Both are NULL when the pricing group had no maximum set, and for most leases migrated from another system.</li>
+          <li><a onclick="filterTable('sms')"><code>sms</code></a>: <code>sms_id</code>, the message&rsquo;s unique ID. One row per message.</li>
+          <li><a onclick="filterTable('stor_track')"><code>stor_track</code></a>: <code>latitude</code> and <code>longitude</code> of the competitor store, as reported by StorTrack.</li>
+        </ul>
+
+        <h3>Changed</h3>
+        <ul>
+          <li><code>facility_products.inventory_stock</code> and <code>retail_sales.quantity</code> are now <code>NUMERIC</code> instead of <code>INT64</code>. Check queries and tools that expect whole numbers, such as ones that compare these columns with an <code>INT64</code> value in a join.</li>
+        </ul>
+
+        <h3>Description changes</h3>
+        <ul>
+          <li>Timestamp columns now say which time zone they are in. The zone differs between tables:
+            <ul>
+              <li><strong>UTC:</strong> <code>access_log</code>, <code>product</code>, <code>recurring_fees</code>, <code>unit_walkthrough.viewed_at</code>, <code>units.occupancy_state_since</code> and <code>units.rentability_state_since</code>, <code>auctions.created_at</code> and <code>updated_at</code>, and <code>tasks.created_at</code> and <code>due_date</code>.</li>
+              <li><strong>Facility local time:</strong> <code>auctions.date_time</code>, <code>book_entries.entry_date_time</code>, and <code>tasks.completed_at</code> and <code>archived_at</code>. Because <code>tasks.created_at</code> is in UTC, the time between creating and completing a task is off by the facility&rsquo;s UTC offset.</li>
+              <li><strong>Facility local time, or fixed UTC&minus;5 (no daylight saving) when there is no facility:</strong> <code>calls</code>, <code>call_child</code>, <code>emails</code> and <code>sms</code>.</li>
+              <li><strong>US Eastern time:</strong> <code>contacts</code> and <code>discount_programs</code>.</li>
+              <li><strong>The Google Analytics property&rsquo;s time zone:</strong> <code>ga_events.event_date</code>.</li>
+            </ul>
+          </li>
+          <li><code>ga_events.ga_session_id</code>, <code>customer_touches.ga_session</code> and <code>leads.ga_session</code> now explain that a GA session ID is the session&rsquo;s start time in seconds, so it isn&rsquo;t unique across visitors. Join on <code>org_id</code>, <code>user_pseudo_id</code> and the session ID, not the session ID alone.</li>
+        </ul>
+      </section>
 
       <section class="cl-entry" id="cl-2026-12-11">
         <h2><a href="#cl-2026-12-11">December 11, 2026</a></h2>

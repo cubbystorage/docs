@@ -2,18 +2,18 @@ Dataset_Name,Table_Name,Column_Name,Data_Type,Description
 analytics,access_log,,TABLE,"Materialized access-log table. Contains one row per facility access event (gate/door entry attempts), enriched with contact, facility, and organisation context. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
 analytics,access_log,code,STRING,The access code entered for the entry attempt.
 analytics,access_log,contact_id,STRING,The tenant who triggered the access event. Joins to contact.contact_id.
-analytics,access_log,created_at,DATETIME,Timestamp when the record was created in the system.
+analytics,access_log,created_at,DATETIME,"Timestamp when the record was created in the system. In UTC, not facility local time."
 analytics,access_log,device_name,STRING,"The name of the access control device (e.g., gate keypad, door reader)."
 analytics,access_log,event,STRING,"The type of access event (e.g., entry, exit)."
 analytics,access_log,facility_id,STRING,The facility where the event occurred. Joins to facilities.facility_id.
 analytics,access_log,facility_name,STRING,Name of the facility where the event occurred. Denormalized from facilities.
 analytics,access_log,id,STRING,Unique identifier for the access log entry.
-analytics,access_log,occurred_at,DATETIME,Timestamp when the access event occurred.
+analytics,access_log,occurred_at,DATETIME,"Timestamp when the access event occurred. In UTC, not facility local time."
 analytics,access_log,org_id,STRING,The organization identifier. Common filter field across all views.
 analytics,access_log,org_name,STRING,Name of the organization that owns the facility. Denormalized.
 analytics,access_log,reason,STRING,"Additional detail about the result, particularly for denied access attempts."
 analytics,access_log,result,STRING,"The outcome of the access attempt (e.g., granted, denied)."
-analytics,access_log,updated_at,DATETIME,Timestamp when the record was last updated.
+analytics,access_log,updated_at,DATETIME,"Timestamp when the record was last updated. In UTC, not facility local time."
 analytics,ai_call_outcomes,,TABLE,"Materialized AI-call-outcomes table. Contains one row per call leg answered by the AI voice agent (Patty), with what the agent got done: leads and leases created, move-outs scheduled, and handoffs to staff or the payment line. Only outcome flags are included; the agent's prompts, model usage and tool-call logs are not. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
 analytics,ai_call_outcomes,call_child_id,INT64,The call leg the AI agent answered. Primary key. Joins to call_child.call_child_id.
 analytics,ai_call_outcomes,call_duration_seconds,INT64,"How long the AI agent was on the call, in seconds."
@@ -33,13 +33,13 @@ analytics,ai_call_outcomes,who_hung_up,STRING,"How the call ended: PATTY_REQUEST
 analytics,auctions,,TABLE,Materialized auctions table. Contains one row per auction event (typically lien auctions for delinquent tenants) with facility and organisation attribution. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js.
 analytics,auctions,advert_deadline,DATE,"The deadline by which the auction must be advertised, as required by lien law."
 analytics,auctions,auction_id,STRING,Unique identifier for the auction.
-analytics,auctions,created_at,DATETIME,Timestamp when the auction record was created.
-analytics,auctions,date_time,DATETIME,Scheduled date and time of the auction.
+analytics,auctions,created_at,DATETIME,"Timestamp when the auction record was created. In UTC, not facility local time."
+analytics,auctions,date_time,DATETIME,"Scheduled date and time of the auction, in facility local time."
 analytics,auctions,facility_id,STRING,The facility hosting the auction. Joins to facilities.facility_id.
 analytics,auctions,facility_name,STRING,Name of the facility hosting the auction. Denormalized from facilities.
 analytics,auctions,lease_configuration_id,STRING,The lease configuration (lien and auction rules) the auction was scheduled under. Joins to lease_configurations.lease_configuration_id.
 analytics,auctions,org_id,STRING,The organization identifier. Common filter field.
-analytics,auctions,updated_at,DATETIME,Timestamp when the auction record was last updated.
+analytics,auctions,updated_at,DATETIME,"Timestamp when the auction record was last updated. In UTC, not facility local time."
 analytics,book_entries,,TABLE,"Materialized book-entry table. Contains one row per accounting book entry (charges, payments, credits, and transfers), enriched with facility, lease, unit, and contact context. The pre-calculated amt_* columns make it easier to aggregate common financial metrics. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
 analytics,book_entries,accrual_end,DATE,"Last day (inclusive) of the service period this entry covers, e.g. the end of the rent period for a rent charge, including prorated move-in and move-out periods. NULL for entries that do not cover a period. When set, accrual_end is on or after accrual_start. To spread an entry by day with the same rounding Cubby's accrual reports use: N = DATE_DIFF(accrual_end, accrual_start, DAY) + 1, and day i (1..N) gets ROUND(amount * i / N, 2) - ROUND(amount * (i - 1) / N, 2), so the days sum exactly to amount."
 analytics,book_entries,accrual_start,DATE,"First day of the service period this entry covers, as stored on the entry. Not clamped to the entry date: a backdated charge starts before entry_date_time, and prepaid rent starts after it. When the entry has no stored start, falls back to the date of entry_date_time. Whenever accrual_end is set, this is the entry's own period start."
@@ -58,7 +58,7 @@ analytics,book_entries,book_entry_id,STRING,Unique identifier for the book entry
 analytics,book_entries,contact_id,STRING,The tenant/contact for this entry. Joins to contact.contact_id.
 analytics,book_entries,contact_name,STRING,The tenant's name. Denormalized from contact.
 analytics,book_entries,discount_id,STRING,"Lease discount this entry is attributed to, where applicable. Joins to discounts.discount_id."
-analytics,book_entries,entry_date_time,DATETIME,The datetime of the accounting entry.
+analytics,book_entries,entry_date_time,DATETIME,"The datetime of the accounting entry, in facility local time."
 analytics,book_entries,entry_num,INT64,Sequential entry number within a transaction.
 analytics,book_entries,explanation,STRING,Short code or label describing the entry type.
 analytics,book_entries,explanation_text,STRING,Human-readable description of the entry.
@@ -190,7 +190,7 @@ analytics,call_center_team_members,team_name,STRING,The team's name on that day.
 analytics,call_child,,TABLE,"Materialized call-child table. Contains one row per child call interaction — a single inbound call may have multiple legs (e.g., IVR, transfer to agent). Enriched with abandonment logic, facility context, assigned manager details, and a customer-facing call script with recorded Patty action telemetry. Use for granular call routing and agent-level analysis. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
 analytics,call_child,abandoned,BOOL,"Whether the caller hung up before the call was answered (true/false). For Calls+ (Flex) inbound calls, TRUE when call_outcomes.outcome is ABANDONED; see call_outcomes for the reason. For Spoke, TRUE for an unanswered inbound call where the caller made no IVR selection. NULL for outbound calls."
 analytics,call_child,agent_type,STRING,"The type of agent handling this leg (e.g., human, bot/IVR)."
-analytics,call_child,answered_at,DATETIME,Timestamp when this leg was answered.
+analytics,call_child,answered_at,DATETIME,"Timestamp when this leg was answered. In facility local time. When there is no facility, in fixed UTC-5 (EST) with no daylight saving."
 analytics,call_child,call_child_id,INT64,Unique identifier for the child call leg.
 analytics,call_child,call_id,INT64,The parent call this leg belongs to. Joins to calls.call_id.
 analytics,call_child,call_script,STRING,"Customer-facing script-style rendering of the call leg. Contains a [CALL METADATA] line, an optional [TRANSCRIPT] status line, timed [MM:SS] or [HH:MM:SS] Caller/Patty dialogue lines for Patty calls when transcription is available, and a final [RECORDED PATTY ACTIONS] line sourced from recorded Patty action telemetry."
@@ -202,10 +202,10 @@ analytics,call_child,has_recording,BOOL,TRUE when a recording is stored for this
 analytics,call_child,manager_id,STRING,"The manager who handled this leg, if human. Joins to managers.manager_id."
 analytics,call_child,manager_name,STRING,The manager's name. Denormalized.
 analytics,call_child,org_id,STRING,The organization identifier. Common filter field.
-analytics,call_child,parent_started_at,DATETIME,Timestamp when the parent call started. Denormalized from calls.started_at.
+analytics,call_child,parent_started_at,DATETIME,"Timestamp when the parent call started. Denormalized from calls.started_at. In facility local time. When there is no facility, in fixed UTC-5 (EST) with no daylight saving."
 analytics,call_child,provider,STRING,The call-center system that handled the call: FLEX (Calls+) or SPOKE. See calls.provider.
 analytics,call_child,scores,JSON,JSON object containing AI-scored quality metrics for this call leg.
-analytics,call_child,started_at,DATETIME,Timestamp when this specific leg started.
+analytics,call_child,started_at,DATETIME,"Timestamp when this specific leg started. In facility local time. When there is no facility, in fixed UTC-5 (EST) with no daylight saving."
 analytics,call_child,status,STRING,"Outcome/status of this call leg (e.g., answered, no-answer, transferred)."
 analytics,call_child,transcription,JSON,JSON object containing the transcription of this call leg.
 analytics,call_child,wait_time,INT64,Seconds the caller waited before this leg was answered.
@@ -354,8 +354,8 @@ analytics,calls,campaign_label,STRING,"Name of the marketing (tracking) number t
 analytics,calls,communication_direction,STRING,Whether the call is inbound or outbound.
 analytics,calls,contact_count,INT64,"How many contacts are linked to the call. 0 when none, 1 for an unambiguous match. Above 1, contact_id is one of several possible customers."
 analytics,calls,contact_id,STRING,"The customer the call is linked to. Joins to contacts.contact_id. Set when the app matched the caller's number to a contact, when an outbound call was placed to a contact, or when someone used Assign customer on the call. When several contacts are linked (usually contacts sharing a phone number), this is the one with the lowest internal id, the same one the app picks; see contact_count. NULL when the call is not linked to any customer."
-analytics,calls,created_at,DATETIME,Timestamp when the call record was created in the system.
-analytics,calls,ended_at,DATETIME,Timestamp when the call ended.
+analytics,calls,created_at,DATETIME,"Timestamp when the call record was created in the system. In facility local time. When there is no facility, in fixed UTC-5 (EST) with no daylight saving."
+analytics,calls,ended_at,DATETIME,"Timestamp when the call ended. In facility local time. When there is no facility, in fixed UTC-5 (EST) with no daylight saving."
 analytics,calls,ended_by,STRING,"Who ended the call, as recorded by the phone system: CUSTOMER, AGENT, AI_AGENT, SYSTEM, FORWARDED or UNKNOWN. Recorded from 2026-11-12; NULL for earlier calls."
 analytics,calls,facility_id,STRING,The facility associated with this call. Joins to facilities.facility_id.
 analytics,calls,facility_name,STRING,The facility name. Denormalized from facilities.
@@ -371,13 +371,13 @@ analytics,calls,outcomes,STRING,"Pipe-delimited list of outcome tags for the cal
 analytics,calls,provider,STRING,The call-center system that handled the call: FLEX (Calls+) or SPOKE. NULL for organizations with no call-center provider. An organization's calls before it moved to Calls+ stay SPOKE. See stg_phone_call_providers for the rule.
 analytics,calls,purpose,STRING,"Disposition purpose tag for the call (e.g., sales_call, existing_customer_service_call). One value per call; NULL when the call has not been tagged. Populated from both manual and AI tagging."
 analytics,calls,recipient_phone,STRING,The phone number that was dialed (the facility's tracking number).
-analytics,calls,started_at,DATETIME,Timestamp when the call started.
+analytics,calls,started_at,DATETIME,"Timestamp when the call started. In facility local time. When there is no facility, in fixed UTC-5 (EST) with no daylight saving."
 analytics,calls,status,STRING,"The call's status as the phone system records it: ANSWERED, UNANSWERED, VOICEMAIL, ABANDONED (Calls+ inbound calls from 2026-10-22, when the caller hung up before reaching anyone; earlier Calls+ hang-ups and all Spoke ones are UNANSWERED) or NEW (still in progress, or never updated). Spam calls keep their status; filter them with is_spam. For Calls+ calls, call_outcomes.outcome is a more detailed outcome."
 analytics,calls,status_category,STRING,"The call's outcome category exactly as the app's call list shows it: SPAM; for inbound calls INBOUND_ANSWERED, MISSED_RETURNED, MISSED_NOT_RETURNED, ABANDONED, VOICEMAIL_RETURNED or VOICEMAIL_NOT_RETURNED; for outbound calls OUTBOUND_ANSWERED or OUTBOUND_NO_ANSWER. RETURNED means has_follow_up is TRUE. NULL for NEW calls and outbound voicemails, which the app does not categorize."
 analytics,calls,summary,STRING,"AI-generated summary of the call, written when the app scores the call from its transcript. NULL when no summary was produced (e.g., unanswered or untranscribed calls)."
 analytics,calls,support_phone,STRING,The support/tracking phone number this call was routed through.
 analytics,calls,topics,STRING,"Pipe-delimited list of topic tags for the call, sorted alphabetically (e.g., autopay|payment). A call can have several topics. NULL when none are tagged."
-analytics,calls,updated_at,DATETIME,Timestamp when the call record was last updated.
+analytics,calls,updated_at,DATETIME,"Timestamp when the call record was last updated. In facility local time. When there is no facility, in fixed UTC-5 (EST) with no daylight saving."
 analytics,communication_settings,,TABLE,"Materialized automated message settings. Contains one row per facility x setting x channel, as set on the facility's communication settings page: whether each automated email or text is on (e.g., LATE_FEE_NOTICE), and its timing (e.g., PRE_LIEN_NOTICE_DAYS, PAYMENT_DUE_REMINDER_DAYS_AFTER). The template each automated message uses is in facility_message_templates. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
 analytics,communication_settings,channel,STRING,EMAIL or SMS.
 analytics,communication_settings,days,INT64,"For a timing setting, the number of days (before or after the event, per the setting's name). NULL for other settings."
@@ -396,7 +396,7 @@ analytics,contacts,city,STRING,City of the contact's address.
 analytics,contacts,company_name,STRING,"Company name, if the contact is a business tenant."
 analytics,contacts,contact_id,STRING,Unique identifier for the contact. Primary key.
 analytics,contacts,country,STRING,Country of the contact's address.
-analytics,contacts,created_at,DATETIME,Timestamp when the contact was created in the system.
+analytics,contacts,created_at,DATETIME,"Timestamp when the contact was created in the system. In US Eastern time (America/New_York), not facility local time."
 analytics,contacts,date_of_birth,DATE,The contact's date of birth.
 analytics,contacts,email,STRING,The contact's email address.
 analytics,contacts,email_comm_preference,STRING,The contact's preference for email communications (ALL_UPDATES or DO_NOT_DISTURB).
@@ -414,7 +414,7 @@ analytics,contacts,secondary_phone,STRING,An optional secondary phone number for
 analytics,contacts,sms_comm_preference,STRING,"The contact's preference for SMS communications (ALL_UPDATES, SYSTEM_UPDATES, or DO_NOT_DISTURB)."
 analytics,contacts,sms_comm_preference_source,STRING,"Who last set sms_comm_preference: USER_SMS (the tenant replied STOP or START), USER_WEBSITE (the tenant, in the portal or storefront), SYSTEM (Cubby or a manager), EXTERNAL_API, or EXTERNAL_SERVICE (the SMS provider rejected the number as invalid). NULL when no preference is stored."
 analytics,contacts,state,STRING,State/province of the contact's address.
-analytics,contacts,updated_at,DATETIME,Timestamp when the contact record was last updated.
+analytics,contacts,updated_at,DATETIME,"Timestamp when the contact record was last updated. In US Eastern time (America/New_York), not facility local time."
 analytics,contacts,zip,STRING,Postal/ZIP code.
 analytics,coverage_levels,,TABLE,"Materialized coverage-levels table. Contains one row per coverage level of an insurance or protection-plan program: the monthly premium the tenant pays and the maximum payout. Leases, leads and insurance policies point at a level through their coverage level ID. Timestamps are in America/New_York because a level belongs to an organization's program, not a facility. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
 analytics,coverage_levels,coverage_amount,NUMERIC,The maximum payout for this level. Same value as leases.ins_coverage_level for leases on it.
@@ -462,7 +462,7 @@ analytics,customer_touches,action,STRING,"The specific action the customer took 
 analytics,customer_touches,channel,STRING,"The visit's channel as Cubby classified it, named like Google Analytics' default channel groups (e.g., Paid Search, Organic Social, Email, Direct). Filled only for touches created through the external API with attribution."
 analytics,customer_touches,contact_id,STRING,The contact who performed this action. Joins to contact.contact_id.
 analytics,customer_touches,created_at,DATETIME,Timestamp when the touch was recorded.
-analytics,customer_touches,ga_session,STRING,The Google Analytics session identifier for this touch. Joins to ga_events via ga_session_id.
+analytics,customer_touches,ga_session,STRING,The GA session ID of the visit that made this touch. Not unique across visitors (it's the session's start time in seconds): join to ga_events on org_id + user_pseudo_id + ga_session_id (ga_session = ga_events.ga_session_id).
 analytics,customer_touches,gclid,STRING,"Google Click ID from a paid search ad click, if applicable."
 analytics,customer_touches,lead_id,STRING,"The lead associated with this touch, if applicable. Joins to leads.lead_id."
 analytics,customer_touches,lease_id,STRING,"The lease associated with this touch, if applicable. Joins to leases.lease_id."
@@ -472,6 +472,7 @@ analytics,customer_touches,site_ga_session_id,STRING,"The session ID from the we
 analytics,customer_touches,source,STRING,"The marketing source/channel of this touch (e.g., google, direct, email)."
 analytics,customer_touches,traffic_medium,STRING,"The visit's medium as Cubby classified it (e.g., cpc, organic, referral, direct). Filled only for touches created through the external API with attribution."
 analytics,customer_touches,traffic_source,STRING,"The visit's source as Cubby classified it (e.g., google, (direct), news.example.org). Filled only for touches created through the external API with attribution."
+analytics,customer_touches,user_pseudo_id,STRING,Cubby's GA4 browser ID (user_pseudo_id) for the visit that made this touch. Join to ga_events on org_id + user_pseudo_id + ga_session_id. NULL when the touch didn't record it (older and non-storefront touches).
 analytics,customer_touches,utm_campaign,STRING,The utm_campaign of the visit's landing page. Filled only for touches created through the external API with attribution.
 analytics,customer_touches,utm_content,STRING,The utm_content of the visit's landing page. Filled only for touches created through the external API with attribution.
 analytics,customer_touches,utm_medium,STRING,The utm_medium of the visit's landing page. Filled only for touches created through the external API with attribution.
@@ -533,7 +534,7 @@ analytics,discount_programs,active,INT64,Flag (0/1) indicating whether the progr
 analytics,discount_programs,application_amount,NUMERIC,"The discount value (percentage or dollar amount, depending on application_method)."
 analytics,discount_programs,application_method,STRING,"How the discount is applied (e.g., percent, flat_amount)."
 analytics,discount_programs,charge_type,STRING,Whether the discount applies to recurring rent or a one-time charge.
-analytics,discount_programs,created_at,DATETIME,Timestamp when the program was created.
+analytics,discount_programs,created_at,DATETIME,"Timestamp when the program was created. In US Eastern time (America/New_York), not facility local time."
 analytics,discount_programs,discount_program_id,STRING,Unique identifier for the program. Joins to discounts.discount_program_id.
 analytics,discount_programs,discount_program_name,STRING,The name of the discount program.
 analytics,discount_programs,discount_start,STRING,"When the discount begins (e.g., immediately, after a delay)."
@@ -542,7 +543,7 @@ analytics,discount_programs,org_id,STRING,The organization identifier. Common fi
 analytics,discount_programs,organisation_name,STRING,The name of the organization offering this program. Denormalized.
 analytics,discount_programs,start_after_months,INT64,Number of months after move-in before the discount activates.
 analytics,discount_programs,type,STRING,The type/category of discount program.
-analytics,discount_programs,updated_at,DATETIME,Timestamp when the program was last updated.
+analytics,discount_programs,updated_at,DATETIME,"Timestamp when the program was last updated. In US Eastern time (America/New_York), not facility local time."
 analytics,discount_programs,upfront_free_months,NUMERIC,Number of free months granted under this program.
 analytics,discount_programs,upfront_paid_months,NUMERIC,Number of months the tenant must pay upfront to qualify for this program.
 analytics,discount_programs,upfront_strict_full_month,INT64,Flag indicating whether the upfront requirement enforces payment of a full month's rent.
@@ -642,23 +643,23 @@ analytics,emails,,TABLE,"Materialized emails table. Contains one row per outboun
 analytics,emails,body,STRING,The full HTML or text body of the email.
 analytics,emails,bounce_reason,STRING,"The reason code or description for a bounce, if applicable."
 analytics,emails,bounce_type,STRING,"The email provider's bounce classification (e.g., HardBounce, SoftBounce, Transient, DnsError, Blocked). NULL when the email did not bounce."
-analytics,emails,bounced_at,DATETIME,Timestamp when a bounce was received. NULL if not bounced.
-analytics,emails,clicked_at,DATETIME,Timestamp when a link was first clicked. NULL if not tracked or not clicked.
-analytics,emails,created_at,DATETIME,Timestamp when the email was created/queued.
+analytics,emails,bounced_at,DATETIME,"Timestamp when a bounce was received. NULL if not bounced. In facility local time. When there is no facility, in fixed UTC-5 (EST) with no daylight saving."
+analytics,emails,clicked_at,DATETIME,"Timestamp when a link was first clicked. NULL if not tracked or not clicked. In facility local time. When there is no facility, in fixed UTC-5 (EST) with no daylight saving."
+analytics,emails,created_at,DATETIME,"Timestamp when the email was created/queued. In facility local time. When there is no facility, in fixed UTC-5 (EST) with no daylight saving."
 analytics,emails,created_by,STRING,The manager or system process that created/triggered the email.
-analytics,emails,delivered_at,DATETIME,Timestamp when delivery was confirmed. NULL if not yet delivered.
+analytics,emails,delivered_at,DATETIME,"Timestamp when delivery was confirmed. NULL if not yet delivered. In facility local time. When there is no facility, in fixed UTC-5 (EST) with no daylight saving."
 analytics,emails,facility_id,STRING,The facility this email is associated with. Joins to facilities.facility_id.
 analytics,emails,facility_name,STRING,The facility name. Denormalized.
-analytics,emails,failed_at,DATETIME,Timestamp when a send failure occurred. NULL if no failure.
+analytics,emails,failed_at,DATETIME,"Timestamp when a send failure occurred. NULL if no failure. In facility local time. When there is no facility, in fixed UTC-5 (EST) with no daylight saving."
 analytics,emails,failure_reason,STRING,"The reason for a send failure, if applicable."
 analytics,emails,is_system,INT64,"Flag (0/1): 1 for Cubby platform notices sent to the operator's own staff (e.g., manager invitations) rather than to tenants. Use created_by to separate staff-sent from automated tenant emails."
 analytics,emails,lease_id,STRING,"The lease associated with this email, if applicable. Joins to leases.lease_id."
-analytics,emails,opened_at,DATETIME,Timestamp when the email was first opened. NULL if not tracked or not opened.
+analytics,emails,opened_at,DATETIME,"Timestamp when the email was first opened. NULL if not tracked or not opened. In facility local time. When there is no facility, in fixed UTC-5 (EST) with no daylight saving."
 analytics,emails,org_id,STRING,The organization identifier. Common filter field.
 analytics,emails,org_name,STRING,The organization name. Denormalized.
 analytics,emails,recipient_email,STRING,The email address of the recipient.
 analytics,emails,recipient_name,STRING,The name of the email recipient.
-analytics,emails,sent_at,DATETIME,Timestamp when the email was sent.
+analytics,emails,sent_at,DATETIME,"Timestamp when the email was sent. In facility local time. When there is no facility, in fixed UTC-5 (EST) with no daylight saving."
 analytics,emails,status,STRING,"Delivery status of the email (e.g., delivered, bounced, opened, failed)."
 analytics,emails,subject,STRING,The email subject line.
 analytics,emails,tag,STRING,"Category/template tag identifying the type of email (e.g., late_notice, move_in_confirmation)."
@@ -716,7 +717,7 @@ analytics,facility_products,facility_id,STRING,"The facility. Joins to facilitie
 analytics,facility_products,facility_name,STRING,The facility name. Denormalized.
 analytics,facility_products,inventory_cost,NUMERIC,Total cost of the units currently on hand. Only meaningful when is_tracked = 1.
 analytics,facility_products,inventory_cost_per_item,NUMERIC,Weighted-average cost per unit on hand. Only meaningful when is_tracked = 1.
-analytics,facility_products,inventory_stock,INT64,Units currently on hand. Only meaningful when is_tracked = 1.
+analytics,facility_products,inventory_stock,NUMERIC,Units currently on hand. Only meaningful when is_tracked = 1.
 analytics,facility_products,is_tracked,INT64,"Flag (0/1): 1 when inventory is tracked for this product, so stock and actual cost are kept up to date."
 analytics,facility_products,last_inventory_movement_at,DATETIME,"When the stock on hand last changed, in facility local time."
 analytics,facility_products,org_id,STRING,The organization identifier. Common filter field.
@@ -751,12 +752,12 @@ analytics,ga_events,device_operating_system,STRING,"Operating system of the visi
 analytics,ga_events,ecommerce_purchase_revenue,FLOAT64,"Revenue amount recorded with a purchase event, if applicable."
 analytics,ga_events,ecommerce_transaction_id,STRING,"Ecommerce transaction ID associated with a purchase event, if applicable."
 analytics,ga_events,engagement_time_msec,INT64,Milliseconds the page was in the foreground since the previous event. NULL on events that don't report it.
-analytics,ga_events,event_date,DATE,The date the GA event occurred.
+analytics,ga_events,event_date,DATE,"The date the GA event occurred. In the Google Analytics property's time zone, not facility local time."
 analytics,ga_events,event_name,STRING,"The GA4 event name (e.g., page_view, purchase, begin_checkout)."
 analytics,ga_events,event_timestamp,INT64,Microsecond-precision timestamp of the event from GA4.
 analytics,ga_events,facility_id,STRING,"The facility the event is about. Joins to facilities.facility_id. From the event's facility page, or else the facility of the first unit type in the event (also used when a storefront gives the same slug to two facilities). NULL for events not about one facility, and blanked when it belongs to another organization."
 analytics,ga_events,ga_event_id,STRING,Unique identifier for the Google Analytics event. Primary key.
-analytics,ga_events,ga_session_id,INT64,The GA4 session ID. Joins to customer_touches.ga_session and leads.ga_session_id.
+analytics,ga_events,ga_session_id,INT64,"The GA4 session ID: the session's start time in seconds, so it isn't unique across visitors. Join on org_id + user_pseudo_id + ga_session_id, e.g. to customer_touches or leads (their user_pseudo_id, and ga_session = ga_session_id)."
 analytics,ga_events,ga_session_number,INT64,"How many sessions this browser has had, counting this one (1 = first visit)."
 analytics,ga_events,gclid,STRING,Google Click ID collected on this event when the visit came from a Google Ads click. Joins to customer_touches.gclid.
 analytics,ga_events,geo_city,STRING,City inferred from the visitor's IP address.
@@ -873,8 +874,8 @@ analytics,leads,facility_id,STRING,The facility the lead is interested in. Joins
 analytics,leads,facility_name,STRING,The facility name. Denormalized.
 analytics,leads,first_touch_action,STRING,The first on-site action taken by this lead.
 analytics,leads,first_touch_source,STRING,The first marketing touchpoint source for this lead.
-analytics,leads,ga_session,STRING,The GA session identifier. Joins to ga_events and customer_touches.
-analytics,leads,ga_session_id,STRING,Alternate string format of the GA session ID.
+analytics,leads,ga_session,STRING,"The GA session ID of the lead's first touch. Not unique across visitors: join to ga_events on org_id + user_pseudo_id + ga_session_id (ga_session = ga_events.ga_session_id), or to customer_touches on lead_id."
+analytics,leads,ga_session_id,STRING,"The GA session ID, as a string, when the lead's first touch matched a session_start in ga_events. NULL otherwise."
 analytics,leads,ga_source,STRING,"The visitor's first GA traffic medium, read from the lead's originating GA session. Offline means no GA Session matched."
 analytics,leads,ins_coverage_level,NUMERIC,Coverage amount of the insurance or protection plan quoted to the lead. NULL when none was selected.
 analytics,leads,ins_coverage_type,STRING,"The coverage the lead chose for their quote: ORGANISATION (the operator's plan, see ins_coverage_level), PRIVATE_POLICY (their own insurance) or NONE. Same values as leases.ins_coverage_type."
@@ -902,6 +903,7 @@ analytics,leads,time_to_unqualified,INT64,Minutes from lead creation to being ma
 analytics,leads,unit_id,STRING,"The specific unit reserved or assigned to this lead, if applicable. Joins to units.unit_id."
 analytics,leads,unqualified_at,DATETIME,"When the lead was most recently archived (moved to UNQUALIFIED), in facility local time (America/New_York for a lead with no facility). Kept if the lead is later reopened, so some leads in other statuses have it. NULL if it was never archived, or if no archive event was recorded (about 4,000 older UNQUALIFIED leads). Matches the External API's unqualifiedAt; unlike time_to_unqualified it doesn't depend on the lead's last update."
 analytics,leads,updated_at,DATETIME,Timestamp when the lead was last updated.
+analytics,leads,user_pseudo_id,STRING,Cubby's GA4 browser ID (user_pseudo_id) for the lead's first touch. Join to ga_events on org_id + user_pseudo_id + ga_session_id. NULL when the touch didn't record it (older and non-storefront touches).
 analytics,leads,value_pricing_tier,STRING,"The value tier selected by the prospect during their online session: LOWEST, MEDIUM, or HIGHEST. Sourced from GA4 add_to_cart events."
 analytics,lease_auctions,,TABLE,"Materialized lease-auctions table. Contains one row per lien process tied to a delinquent lease and auction, enriched with winner and facility context. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
 analytics,lease_auctions,auction_id,STRING,The auction this lease is part of. Joins to auctions.auction_id.
@@ -1031,6 +1033,8 @@ analytics,leases,lease_ended,DATE,The date the lease ended. NULL for active leas
 analytics,leases,lease_id,STRING,Unique string identifier for the lease. Primary key.
 analytics,leases,lease_id_int,INT64,Integer version of the lease identifier.
 analytics,leases,lease_lifetime_payments,NUMERIC,Total amount paid by the tenant over the entire life of the lease.
+analytics,leases,lease_max_rental_rate_first_year,NUMERIC,"The highest rent allowed during the lease's first 12 months (from lease_started), as used by rate-increase caps such as California's. Set when the lease is created in Cubby: the starting rent plus lease_max_yearly_increase_pct. NULL when the lease's pricing group had no maximum yearly increase set, and for most leases migrated from another system."
+analytics,leases,lease_max_yearly_increase_pct,NUMERIC,"The maximum yearly rent increase, as a whole-number percentage (10 means 10%), copied from the pricing group when the lease was created. lease_max_rental_rate_first_year is calculated from it. NULL when none was set."
 analytics,leases,lease_rent_current,NUMERIC,The tenant's current rent amount.
 analytics,leases,lease_rent_last_chg_date,DATE,The date of the most recent rent change.
 analytics,leases,lease_rent_next,NUMERIC,The rent amount that will take effect at the next scheduled rate change.
@@ -1278,20 +1282,20 @@ analytics,pricing_group_discount_strategies,facility_name,STRING,The facility's 
 analytics,pricing_group_discount_strategies,org_id,STRING,The organization identifier. Common filter field.
 analytics,pricing_group_discount_strategies,pg_id,STRING,The pricing group (unit type) the strategy is assigned to. Joins to pricing_group.pg_id. Not unique in this table: a pricing group usually has several strategies.
 analytics,pricing_group_discount_strategies,pricing_group_name,STRING,"The name of the pricing group (e.g., ""10x10 Drive-Up""). Denormalized from pricing_group.name."
-analytics,pricing_group_discount_strategies,status,STRING,"Active' or 'Paused', matching the Discount Strategies page. A paused strategy is hidden from its assigned pricing groups but keeps its assignments."
+analytics,pricing_group_discount_strategies,status,STRING,"'Active' or 'Paused', matching the Discount Strategies page. A paused strategy is hidden from its assigned pricing groups but keeps its assignments."
 analytics,pricing_group_discount_strategies,strategy_created_at,DATETIME,"When the discount strategy was created, in UTC. Note that discount_programs.created_at is in Eastern time, so convert before comparing the two."
 analytics,pricing_group_discount_strategies,strategy_updated_at,DATETIME,"When the discount strategy was last updated, in UTC. Note that discount_programs.updated_at is in Eastern time, so convert before comparing the two. This is a property of the strategy, not of the assignment: adding or removing pricing groups may not change it."
 analytics,pricing_group_discount_strategies,visibility,STRING,"Channels where the strategy is offered for this pricing group: 'ALL' (all channels, including the storefront) or 'CUBBY_ONLY' (Cubby only). Set per assignment, so the same strategy can have different visibility on different pricing groups."
 analytics,product,,TABLE,Materialized product (merchandise) table. Contains one row per product id. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js.
 analytics,product,category,STRING,"Merchandise category (Packing Supplies, Boxes, Locks)."
-analytics,product,created_at,DATETIME,Timestamp when the product was added to the system.
+analytics,product,created_at,DATETIME,"Timestamp when the product was added to the system. In UTC, not facility local time."
 analytics,product,default_cost_price,NUMERIC,Cost of item.
 analytics,product,default_retail_price,NUMERIC,Retail price of item.
 analytics,product,is_active,INT64,Flag indicating whether the product is currently active.
 analytics,product,org_id,STRING,The organization identifier. Common filter field.
 analytics,product,product_id,STRING,Unique identifier for the product. Primary key.
 analytics,product,product_name,STRING,"The product name as displayed in Cubby (Large box, Disc Lock, etc.)."
-analytics,product,updated_at,DATETIME,Timestamp when the product was last updated in the system.
+analytics,product,updated_at,DATETIME,"Timestamp when the product was last updated in the system. In UTC, not facility local time."
 analytics,rate_change_plans,,TABLE,"Materialized ECRI rate-increase-plan table. Contains one row per plan (e.g., '6 - 6 - 6 plan') with its increase intervals and organisation attribution. Leases reference plans via leases.rate_change_plan_id. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
 analytics,rate_change_plans,created_at,DATETIME,"Timestamp when the plan was created, in Eastern time (America/New_York), matching discount_programs."
 analytics,rate_change_plans,first_change_months,INT64,Months after move-in before a lease's first rent increase under this plan.
@@ -1337,7 +1341,7 @@ analytics,rate_changes,unit_name,STRING,The unit name. Denormalized from units.
 analytics,recurring_fees,,TABLE,"Materialized recurring-fees table. Contains one row per recurring fee assignment on a lease, enriched with fee and organisation context. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
 analytics,recurring_fees,active,INT64,"Whether the fee is currently active on the lease (1 = active, 0 = inactive)"
 analytics,recurring_fees,amount,NUMERIC,Fixed dollar amount of the fee; null for percentage-based fees
-analytics,recurring_fees,created_at,DATETIME,Timestamp when the recurring fee was first added to the lease
+analytics,recurring_fees,created_at,DATETIME,"Timestamp when the recurring fee was first added to the lease. In UTC, not facility local time."
 analytics,recurring_fees,display_name,STRING,Tenant-facing name of the fee as shown on invoices and receipts
 analytics,recurring_fees,fee_id,STRING,Unique identifier of the fee template
 analytics,recurring_fees,lease_id,STRING,Unique identifier of the lease this recurring fee is applied to
@@ -1345,7 +1349,7 @@ analytics,recurring_fees,name,STRING,"Internal name of the recurring fee (e.g., 
 analytics,recurring_fees,org_id,STRING,Identifier for the organization (facility) associated with the recurring fee.
 analytics,recurring_fees,percentage,NUMERIC,Percentage of rent charged as the fee; null for flat-rate fees
 analytics,recurring_fees,tax_category,STRING,"Tax classification of the fee (e.g., FEE_NON_TAXABLE)"
-analytics,recurring_fees,updated_at,DATETIME,Timestamp when the recurring fee record was last modified
+analytics,recurring_fees,updated_at,DATETIME,"Timestamp when the recurring fee record was last modified. In UTC, not facility local time."
 analytics,retail_sales,,TABLE,"Materialized retail-sales table. Contains one row per merchandise line sold or returned at a facility (boxes, locks, packing supplies), with revenue and cost of goods for margin reporting. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
 analytics,retail_sales,created_at,DATETIME,"Timestamp when the sale was recorded, in facility local time."
 analytics,retail_sales,facility_id,STRING,The facility where the item was sold. Joins to facilities.facility_id.
@@ -1356,7 +1360,7 @@ analytics,retail_sales,org_id,STRING,The organization identifier. Common filter 
 analytics,retail_sales,product_category,STRING,The product's merchandise category. Denormalized.
 analytics,retail_sales,product_id,STRING,The product sold. Joins to product.product_id and facility_products.product_id.
 analytics,retail_sales,product_name,STRING,The product name. Denormalized.
-analytics,retail_sales,quantity,INT64,Units sold. Negative for a return.
+analytics,retail_sales,quantity,NUMERIC,Units sold. Negative for a return.
 analytics,retail_sales,retail_price,NUMERIC,The price per unit charged.
 analytics,retail_sales,retail_sale_id,INT64,Unique identifier for the sale line. Primary key.
 analytics,retail_sales,sold_at,DATETIME,"When the sale happened, in facility local time."
@@ -1381,20 +1385,21 @@ analytics,sms,,TABLE,"Materialized SMS table. Contains one row per SMS message w
 analytics,sms,body,STRING,Full text content of the SMS message
 analytics,sms,contact_name,STRING,Full name of the contact (tenant) associated with the SMS
 analytics,sms,contact_phone,STRING,Phone number the SMS was sent to
-analytics,sms,created_at,DATETIME,Timestamp when the SMS record was created
+analytics,sms,created_at,DATETIME,"Timestamp when the SMS record was created. In facility local time. When there is no facility, in fixed UTC-5 (EST) with no daylight saving."
 analytics,sms,created_by,STRING,"Name of the manager who triggered the SMS, or ""SYSTEM"" if automatically sent"
-analytics,sms,delivered_at,DATETIME,Timestamp when delivery to the recipient was confirmed
+analytics,sms,delivered_at,DATETIME,"Timestamp when delivery to the recipient was confirmed. In facility local time. When there is no facility, in fixed UTC-5 (EST) with no daylight saving."
 analytics,sms,direction,STRING,"Direction of the SMS relative to the facility (e.g., OUTBOUND, INBOUND)"
 analytics,sms,error_code,STRING,"Carrier error code returned on failed delivery (e.g., 30003, 30006)"
 analytics,sms,facility_id,STRING,Unique identifier of the facility associated with the SMS
 analytics,sms,facility_name,STRING,Name of the facility associated with the SMS
-analytics,sms,failed_at,DATETIME,Timestamp when the SMS delivery failed
+analytics,sms,failed_at,DATETIME,"Timestamp when the SMS delivery failed. In facility local time. When there is no facility, in fixed UTC-5 (EST) with no daylight saving."
 analytics,sms,is_system,INT64,"Flag (0/1): 1 for Cubby platform notices sent to the operator's own staff (e.g., new-lease and new-lead alerts) rather than to tenants. Use created_by to separate staff-sent from automated tenant messages."
 analytics,sms,lease_id,STRING,Unique identifier of the lease associated with the SMS
 analytics,sms,org_id,STRING,Unique identifier of the organization associated with the SMS
 analytics,sms,org_name,STRING,Name of the organization associated with the SMS
-analytics,sms,sent_at,DATETIME,Timestamp when the SMS was submitted for delivery
+analytics,sms,sent_at,DATETIME,"Timestamp when the SMS was submitted for delivery. In facility local time. When there is no facility, in fixed UTC-5 (EST) with no daylight saving."
 analytics,sms,service_phone_number,STRING,The facility or organisation phone number the SMS was sent from (outbound) or received on (inbound). Joins to marketing_numbers.number for tracking numbers.
+analytics,sms,sms_id,INT64,Unique identifier of the SMS message. Primary key: one row per message.
 analytics,sms,status,STRING,"Delivery status of the SMS message (e.g., DELIVERED, SENT, FAILED, NEW)"
 analytics,sms,tag,STRING,"Template type identifying the message purpose (e.g., RENTAL_CONFIRMATION, INVOICE, RECEIPT, LIEN_NOTICE, OVERLOCK_ADDED)"
 analytics,sms,unit,STRING,Display name of the storage unit associated with the SMS
@@ -1471,7 +1476,9 @@ analytics,stor_track,date_collected,DATE,Date of observed rates.
 analytics,stor_track,drive_up,INT64,Indicator for whether the unit has drive-up access.
 analytics,stor_track,facility_id,STRING,Unique identifier for the facility. Primary key.
 analytics,stor_track,has_elevator,INT64,Indicator for whether the unit is accessed by elevator.
+analytics,stor_track,latitude,NUMERIC,"Competitor store latitude, as reported by StorTrack."
 analytics,stor_track,length,NUMERIC,Length of unit in feet.
+analytics,stor_track,longitude,NUMERIC,"Competitor store longitude, as reported by StorTrack."
 analytics,stor_track,online_price,NUMERIC,Online rate listed for unit.
 analytics,stor_track,operated_by,STRING,Operator of competitor store.
 analytics,stor_track,org_id,STRING,The organization identifier. Common filter field.
@@ -1511,13 +1518,13 @@ analytics,storefront_pricing_groups,tags,STRING,"Short labels the storefront sho
 analytics,storefront_pricing_groups,units_left_threshold,INT64,The storefront shows a 'units left' prompt once pricing_group.rentable_units falls to this number or lower. NULL when the prompt is off.
 analytics,storefront_pricing_groups,updated_at,DATETIME,"Timestamp when these storefront settings were last changed, in facility local time. NULL when there are no storefront settings."
 analytics,tasks,,TABLE,"Materialized tasks table. Contains one row per task with manager, facility, and organisation context. Row-level security enforced via a BigQuery Row Access Policy on org_id. Published atomically from an RLS-protected staging table so the previous protected version remains available until cutover; see includes/refresh.js."
-analytics,tasks,archived_at,DATETIME,Timestamp when the task was first marked ARCHIVED
+analytics,tasks,archived_at,DATETIME,"Timestamp when the task was first marked ARCHIVED. In facility local time, unlike created_at (UTC), so archived_at - created_at is off by the facility's UTC offset. NULL when the app recorded no status-change event for the task."
 analytics,tasks,assignee,ARRAY<STRING>,Manager ID (or array of IDs) of manager assigned to the task
-analytics,tasks,completed_at,DATETIME,Timestamp when the task was first marked COMPLETED
+analytics,tasks,completed_at,DATETIME,"Timestamp when the task was first marked COMPLETED. In facility local time, unlike created_at (UTC), so completed_at - created_at is off by the facility's UTC offset. NULL when the app recorded no status-change event for the task, which happens for a small share of completed tasks."
 analytics,tasks,contact_id,STRING,"The tenant or contact the task is about, if any. Joins to contacts.contact_id."
-analytics,tasks,created_at,DATETIME,Timestamp when the task was created
+analytics,tasks,created_at,DATETIME,"Timestamp when the task was created. In UTC, not facility local time."
 analytics,tasks,description,STRING,Full text body of task description
-analytics,tasks,due_date,DATETIME,Timestamp when the task is due
+analytics,tasks,due_date,DATETIME,"Timestamp when the task is due. In UTC, not facility local time."
 analytics,tasks,facility_id,STRING,Unique identifier of the facility associated with the task
 analytics,tasks,manager_created_by,STRING,Manager ID of manager that created the task
 analytics,tasks,org_id,STRING,Unique identifier of the organization associated with the task
@@ -1582,7 +1589,7 @@ analytics,unit_walkthrough,org_id,STRING,The organization identifier. Common fil
 analytics,unit_walkthrough,unit_id,STRING,The unit. Joins to units.unit_id.
 analytics,unit_walkthrough,updated_at,DATETIME,Time when the walkthrough activity was last updated.
 analytics,unit_walkthrough,viewed,INT64,Boolen for whether the walkthrough was completed.
-analytics,unit_walkthrough,viewed_at,DATETIME,Time when the walkthrough activity was marked completed
+analytics,unit_walkthrough,viewed_at,DATETIME,"Time when the walkthrough activity was marked completed. In UTC, not facility local time."
 analytics,unit_walkthrough,viewed_by_manager_id,STRING,"The manager who checked this unit. Joins to managers.manager_id. NULL until the unit is checked, and for some older checks that did not record who did them."
 analytics,unit_walkthrough,viewed_by_manager_name,STRING,That manager's name. Denormalized.
 analytics,unit_walkthrough,walkthrough_completed_at,DATETIME,"Time when the whole walkthrough was completed, in facility local time. NULL while it is still in progress."
@@ -1602,14 +1609,14 @@ analytics,units,is_rentable,INT64,Flag indicating whether the unit is currently 
 analytics,units,is_reserved,INT64,Flag (0/1): whether a lead currently holds a reservation on this specific unit (a lead with status RESERVATION that names the unit). Reservations held on the pricing group without a unit don't count.
 analytics,units,lease_id,STRING,"The lease currently assigned to the unit, as the app tracks it. Joins to leases.lease_id. NULL when no lease is assigned."
 analytics,units,legacy_id,STRING,"The unit's identifier in the operator's previous management software, kept from the data migration. NULL for units created in Cubby."
-analytics,units,occupancy_state_since,DATETIME,Timestamp of when the unit last changed its is_leased status.
+analytics,units,occupancy_state_since,DATETIME,"Timestamp of when the unit last changed its is_leased status. In UTC, not facility local time."
 analytics,units,org_id,STRING,The organization identifier. Common filter field.
 analytics,units,pg_id,STRING,The pricing group this unit belongs to. Joins to pricing_group.pg_id.
 analytics,units,pricing_group,STRING,The name of the pricing group. Denormalized.
 analytics,units,pricing_strategy_name,STRING,"Name of the active pricing strategy applied to the unit (e.g., ""50% OFF FIRST MONTH"")"
 analytics,units,rate_managed,NUMERIC,"The dynamically managed/system-calculated rate for this unit, if using automated pricing."
 analytics,units,rate_target,NUMERIC,"The target rate stored for this unit's pricing group. NULL when no target is set or the unit has no pricing group. Set by the operator, unchanged by pricing strategies or rate publishes, and quoted to no tenant. BI can use rate_managed when it needs a value for groups without a target. SUM(rate_target) excludes units without a target."
-analytics,units,rentability_state_since,DATETIME,Timestamp of when the unit last changed its is_rentable status.
+analytics,units,rentability_state_since,DATETIME,"Timestamp of when the unit last changed its is_rentable status. In UTC, not facility local time."
 analytics,units,sitemap_rotation,FLOAT64,The rotation of the unit on the unit sitemap (0 means the width runs parallel to the x axis).
 analytics,units,sitemap_x,FLOAT64,The x coordinate for the unit (center) on the unit sitemap.
 analytics,units,sitemap_y,FLOAT64,The y coordinate for the unit (center) on the unit sitemap.

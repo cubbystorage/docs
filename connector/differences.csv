@@ -1,0 +1,355 @@
+Table_Name,Column_Name,Difference,Warehouse_Type,Connector_Type
+ai_call_outcomes,,Table only in warehouse,TABLE,
+auctions,lease_configuration_id,Column only in warehouse,STRING,
+book_entries,accrual_end,Column only in warehouse,DATE,
+book_entries,accrual_start,Column only in warehouse,DATE,
+book_entries,added_by,Column only in warehouse,STRING,
+book_entries,added_by_manager_id,Column only in warehouse,STRING,
+book_entries,amt_asset,Column only in warehouse,NUMERIC,
+book_entries,amt_liability,Column only in warehouse,NUMERIC,
+book_entries,amt_payment,Column only in warehouse,NUMERIC,
+book_entries,amt_revenue,Column only in warehouse,NUMERIC,
+book_entries,amt_transfer,Column only in warehouse,NUMERIC,
+book_entries,book_entry_id_int,Column only in connector,,bigint
+book_entries,discount_id,Column only in warehouse,STRING,
+book_entries,fee_id,Column only in warehouse,STRING,
+book_entries,fee_name,Column only in warehouse,STRING,
+book_entries,initial_book_entry_id,Column only in warehouse,STRING,
+book_entries,ins_coverage_level,Column only in warehouse,NUMERIC,
+book_entries,is_manual,Column only in warehouse,INT64,
+book_entries,journal_entry_description,Column only in warehouse,STRING,
+book_entries,journal_entry_id,Column only in warehouse,STRING,
+book_entries,lease_auction_id,Type differs,STRING,bigint
+book_entries,payment_id,Column only in warehouse,STRING,
+book_entries,product_id,Column only in warehouse,STRING,
+book_entries,quantity,Column only in warehouse,INT64,
+book_entries,start,Column only in connector,,date
+book_entries,tax_exempt,Type differs,INT64,boolean
+call_agent_availability,custom_status_name,Column only in warehouse,STRING,
+call_agent_availability,status_category,Column only in warehouse,STRING,
+call_agent_availability,time_zone,Column only in warehouse,STRING,
+call_agent_availability,total_duration_seconds,Type differs,INT64,numeric
+call_agent_status_log,,Table only in warehouse,TABLE,
+call_center_reservations,,Table only in warehouse,TABLE,
+call_center_tasks,,Table only in warehouse,TABLE,
+call_center_team_members,,Table only in warehouse,TABLE,
+call_child,call_script,Column only in warehouse,STRING,
+call_child,has_recording,Column only in warehouse,BOOL,
+call_child,provider,Column only in warehouse,STRING,
+call_missed_team_snapshot,,Table only in warehouse,TABLE,
+call_outcomes,,Table only in warehouse,TABLE,
+call_tree_menu_options,,Table only in warehouse,TABLE,
+call_tree_runs,,Table only in warehouse,TABLE,
+call_tree_steps,,Table only in warehouse,TABLE,
+call_trees,,Table only in warehouse,TABLE,
+calls,ai_agent_status,Column only in warehouse,STRING,
+calls,campaign_label,Column only in warehouse,STRING,
+calls,contact_count,Column only in warehouse,INT64,
+calls,contact_id,Column only in warehouse,STRING,
+calls,ended_by,Column only in warehouse,STRING,
+calls,follow_up_at,Column only in connector,,timestamp without time zone
+calls,follow_up_manager_name,Column only in warehouse,STRING,
+calls,has_follow_up,Column only in warehouse,BOOL,
+calls,is_spam,Column only in warehouse,BOOL,
+calls,outcomes,Column only in warehouse,STRING,
+calls,provider,Column only in warehouse,STRING,
+calls,purpose,Column only in warehouse,STRING,
+calls,status_category,Column only in warehouse,STRING,
+calls,summary,Column only in warehouse,STRING,
+calls,topics,Column only in warehouse,STRING,
+communication_settings,,Table only in warehouse,TABLE,
+contacts,email_comm_preference_source,Column only in warehouse,STRING,
+contacts,email_comm_reason,Column only in connector,,text
+contacts,email_comm_source,Column only in connector,,text
+contacts,email_comm_updated_at,Column only in connector,,timestamp without time zone
+contacts,is_email_undeliverable,Column only in warehouse,INT64,
+contacts,is_sms_undeliverable,Column only in warehouse,INT64,
+contacts,legacy_id,Column only in warehouse,STRING,
+contacts,sms_comm_preference_source,Column only in warehouse,STRING,
+contacts,sms_comm_reason,Column only in connector,,text
+contacts,sms_comm_source,Column only in connector,,text
+contacts,sms_comm_updated_at,Column only in connector,,timestamp without time zone
+coverage_levels,,Table only in warehouse,TABLE,
+coverage_programs,,Table only in warehouse,TABLE,
+cubby_events,created_at_utc,Column only in connector,,timestamp(6) without time zone
+cubby_events,cubby_event_id_int,Column only in connector,,bigint
+cubby_events,product_id,Column only in warehouse,STRING,
+customer_touches,channel,Column only in warehouse,STRING,
+customer_touches,created_at_utc,Column only in connector,,timestamp(6) without time zone
+customer_touches,customer_touch_id_int,Column only in connector,,bigint
+customer_touches,site_ga_client_id,Column only in warehouse,STRING,
+customer_touches,site_ga_session_id,Column only in warehouse,STRING,
+customer_touches,traffic_medium,Column only in warehouse,STRING,
+customer_touches,traffic_source,Column only in warehouse,STRING,
+customer_touches,user_pseudo_id,Column only in warehouse,STRING,
+customer_touches,utm_campaign,Column only in warehouse,STRING,
+customer_touches,utm_content,Column only in warehouse,STRING,
+customer_touches,utm_medium,Column only in warehouse,STRING,
+customer_touches,utm_source,Column only in warehouse,STRING,
+customer_touches,utm_term,Column only in warehouse,STRING,
+date_dim,,Table only in warehouse,TABLE,
+delinquency_exemptions,,Table only in warehouse,TABLE,
+discount_programs,active,Type differs,INT64,boolean
+discounts,active,Type differs,INT64,boolean
+discounts,application_amount,Column only in warehouse,NUMERIC,
+discounts,application_method,Column only in warehouse,STRING,
+discounts,billing_cycle,Column only in warehouse,STRING,
+discounts,charge_type,Column only in warehouse,STRING,
+discounts,discount_display_name,Column only in warehouse,STRING,
+discounts,discount_id,Column only in warehouse,STRING,
+discounts,discount_name,Column only in warehouse,STRING,
+discounts,discount_program_name,Column only in warehouse,STRING,
+discounts,discount_start,Column only in warehouse,STRING,
+discounts,discount_type,Column only in warehouse,STRING,
+discounts,discounted_months,Column only in warehouse,INT64,
+discounts,start_after_months,Column only in warehouse,INT64,
+discounts,upfront_free_months,Column only in warehouse,NUMERIC,
+discounts,upfront_paid_months,Column only in warehouse,NUMERIC,
+discounts,upfront_strict_full_month,Column only in warehouse,INT64,
+discounts,usage,Column only in warehouse,STRING,
+document_template_addenda,,Table only in warehouse,TABLE,
+document_template_assignments,,Table only in warehouse,TABLE,
+document_templates,,Table only in warehouse,TABLE,
+door_lock_history,,Table only in warehouse,TABLE,
+door_locks,combination,Column only in connector,,character varying(255)
+door_locks,facility_name,Column only in warehouse,STRING,
+door_locks,is_needs_maintenance,Column only in warehouse,INT64,
+door_locks,needs_maintenance,Column only in connector,,boolean
+door_locks,unit_name,Column only in warehouse,STRING,
+door_locks,updated_by_manager_id,Column only in warehouse,STRING,
+door_locks,updated_by_manager_name,Column only in warehouse,STRING,
+emails,bounce_type,Column only in warehouse,STRING,
+emails,created_at_utc,Column only in connector,,timestamp(6) without time zone
+emails,email_id,Column only in connector,,bigint
+emails,is_system,Column only in warehouse,INT64,
+emails,workflow_name,Column only in warehouse,STRING,
+emails,workflow_run_id,Column only in warehouse,INT64,
+facilities,billing_cycle,Column only in warehouse,STRING,
+facilities,billing_option,Column only in warehouse,STRING,
+facilities,city,Column only in warehouse,STRING,
+facilities,country,Column only in warehouse,STRING,
+facilities,currency,Column only in warehouse,STRING,
+facilities,facility_email,Column only in warehouse,STRING,
+facilities,gl_mapping_configuration_id,Column only in warehouse,INT64,
+facilities,include_imported_leases_in_document_issues,Column only in connector,,boolean
+facilities,is_enabled,Column only in warehouse,INT64,
+facilities,payment_service_provider,Column only in warehouse,STRING,
+facilities,state,Column only in warehouse,STRING,
+facilities,website_link,Column only in warehouse,STRING,
+facilities,zip,Column only in warehouse,STRING,
+facility_groups,facility_group_id,Column only in warehouse,STRING,
+facility_message_templates,,Table only in warehouse,TABLE,
+facility_products,,Table only in warehouse,TABLE,
+facility_schedules,,Table only in warehouse,TABLE,
+ga_events,,Table only in warehouse,TABLE,
+gl_mapping_rules,,Table only in warehouse,TABLE,
+gl_mappings,,Table only in warehouse,TABLE,
+insurance_coverage_changes,,Table only in warehouse,TABLE,
+insurance_policies,,Table only in warehouse,TABLE,
+leads,converted_by_manager_id,Column only in warehouse,STRING,
+leads,created_by_manager_id,Column only in warehouse,STRING,
+leads,custom_rate,Column only in warehouse,NUMERIC,
+leads,custom_source,Column only in warehouse,STRING,
+leads,discount_strategy_ids,Column only in warehouse,STRING,
+leads,discount_strategy_names,Column only in warehouse,STRING,
+leads,ins_coverage_level,Column only in warehouse,NUMERIC,
+leads,ins_coverage_type,Column only in warehouse,STRING,
+leads,ins_premium,Column only in warehouse,NUMERIC,
+leads,last_activity_at,Column only in warehouse,DATETIME,
+leads,lead_id_raw,Column only in connector,,bigint
+leads,legacy_id,Column only in warehouse,STRING,
+leads,message,Column only in warehouse,STRING,
+leads,rate_type,Column only in warehouse,STRING,
+leads,reserved_at,Column only in warehouse,DATETIME,
+leads,source,Column only in warehouse,STRING,
+leads,unqualified_at,Column only in warehouse,DATETIME,
+leads,user_pseudo_id,Column only in warehouse,STRING,
+lease_auctions,imported,Type differs,INT64,boolean
+lease_auctions,lease_auction_id,Column only in warehouse,STRING,
+lease_auctions,remaining_bid,Column only in warehouse,NUMERIC,
+lease_auctions,tax_exempt,Type differs,INT64,boolean
+lease_compliance,,Table only in warehouse,TABLE,
+lease_configurations,,Table only in warehouse,TABLE,
+leases,active_delinquency_exemption_id,Column only in warehouse,INT64,
+leases,autopay_payment_method_id,Column only in warehouse,STRING,
+leases,balance_credit,Column only in warehouse,NUMERIC,
+leases,billing_cycle,Column only in warehouse,STRING,
+leases,coverage_type,Column only in connector,,character varying(255)
+leases,ecri_plan_id,Column only in connector,,bigint
+leases,ecri_plan_name,Column only in connector,,character varying(255)
+leases,ecri_recommended_at,Column only in warehouse,DATETIME,
+leases,ecri_recommended_rate,Column only in warehouse,NUMERIC,
+leases,effective_rate,Column only in warehouse,NUMERIC,
+leases,estimated_next_rent_change_date,Column only in warehouse,DATE,
+leases,facility_rate_change_plan_name,Column only in warehouse,STRING,
+leases,ins_coverage_level_id,Column only in warehouse,STRING,
+leases,ins_coverage_start_date,Column only in warehouse,DATE,
+leases,ins_coverage_type,Column only in warehouse,STRING,
+leases,ins_private_policy_expiration_date,Column only in warehouse,DATE,
+leases,ins_private_policy_number,Column only in warehouse,STRING,
+leases,ins_scheduled_coverage_level,Column only in warehouse,NUMERIC,
+leases,ins_scheduled_coverage_level_id,Column only in warehouse,STRING,
+leases,ins_scheduled_coverage_type,Column only in warehouse,STRING,
+leases,ins_scheduled_premium,Column only in warehouse,NUMERIC,
+leases,is_active,Type differs,INT64,boolean
+leases,is_eligible_for_rent_increase,Column only in warehouse,INT64,
+leases,is_gate_lockout_needed,Column only in warehouse,INT64,
+leases,is_imported,Type differs,INT64,boolean
+leases,is_ins_autoenrollable,Column only in warehouse,INT64,
+leases,is_lease_paid,Type differs,INT64,boolean
+leases,is_lien_eligible,Column only in connector,,boolean
+leases,is_needs_overlock,Type differs,INT64,boolean
+leases,is_tax_exempt,Column only in warehouse,INT64,
+leases,lead_id,Column only in warehouse,STRING,
+leases,lease_max_rental_rate_first_year,Column only in warehouse,NUMERIC,
+leases,lease_max_yearly_increase_pct,Column only in warehouse,NUMERIC,
+leases,legacy_id,Column only in warehouse,STRING,
+leases,next_charge_date,Column only in warehouse,DATE,
+leases,pg_id,Column only in warehouse,STRING,
+leases,private_policy_expiration_date,Column only in connector,,date
+leases,private_policy_number,Column only in connector,,character varying(255)
+leases,rate_change_plan_first_change_months,Column only in warehouse,INT64,
+leases,rate_change_plan_id,Column only in warehouse,INT64,
+leases,rate_change_plan_name,Column only in warehouse,STRING,
+leases,rate_change_plan_subsequent_change_months,Column only in warehouse,INT64,
+leases,rent_change_snoozed_until_date,Column only in warehouse,DATE,
+leases,storing_vehicle,Type differs,INT64,boolean
+leases,unit_contents,Column only in warehouse,STRING,
+leases,updated_at,Column only in warehouse,DATETIME,
+leases_historical,,Table only in connector,,TABLE
+lien_notices,,Table only in warehouse,TABLE,
+manager_notes,contact_name,Column only in warehouse,STRING,
+manager_notes,delinquency_exemption_id,Column only in warehouse,INT64,
+manager_notes,facility_id,Column only in warehouse,STRING,
+manager_notes,facility_name,Column only in warehouse,STRING,
+manager_notes,manager_note_id,Column only in warehouse,INT64,
+manager_notes,manager_note_id_int,Column only in connector,,bigint
+manager_notes,message,Column only in connector,,text
+manager_notes,note,Column only in warehouse,STRING,
+manager_notes,target_type,Column only in warehouse,STRING,
+manager_notes,unit_name,Column only in warehouse,STRING,
+manager_roles,,Table only in warehouse,TABLE,
+managers,manager_permissions,Type differs,INT64,text
+managers,manager_persona,Column only in warehouse,STRING,
+managers,manager_status,Column only in warehouse,STRING,
+market_aggregator_reservations,,Table only in warehouse,TABLE,
+marketing_numbers,,Table only in warehouse,TABLE,
+message_templates,,Table only in warehouse,TABLE,
+occupancy_daily,,Table only in connector,,TABLE
+payment_methods,,Table only in warehouse,TABLE,
+payment_requests,,Table only in warehouse,TABLE,
+payments,dispute_or_return_fee,Column only in warehouse,NUMERIC,
+payments,failed_at,Column only in connector,,timestamp without time zone
+payments,failed_reason,Column only in warehouse,STRING,
+payments,item_type,Column only in warehouse,STRING,
+payments,original_payment_id,Column only in warehouse,STRING,
+payments,payment_id_int,Column only in connector,,bigint
+payments,payout_id,Column only in warehouse,INT64,
+payments,per_authorization_fee,Column only in warehouse,NUMERIC,
+payments,volume_fee,Column only in warehouse,NUMERIC,
+payouts,,Table only in warehouse,TABLE,
+pipeline_run_log,,Table only in connector,,TABLE
+pricing_group,area,Column only in warehouse,NUMERIC,
+pricing_group,available_units,Column only in warehouse,INT64,
+pricing_group,coverage_program_id,Column only in warehouse,STRING,
+pricing_group,is_overbooking_allowed,Column only in warehouse,INT64,
+pricing_group,is_parking,Column only in warehouse,INT64,
+pricing_group,is_vehicle_storage,Column only in warehouse,INT64,
+pricing_group,lease_configuration_id,Column only in warehouse,STRING,
+pricing_group,rentable_units,Column only in warehouse,INT64,
+pricing_group,reservations_count,Column only in warehouse,INT64,
+pricing_group,show_strikethrough_rate,Type differs,INT64,boolean
+pricing_group,target_rate,Column only in warehouse,NUMERIC,
+pricing_group,value_pricing_status,Column only in warehouse,STRING,
+pricing_group,value_pricing_strategy_id,Column only in warehouse,STRING,
+pricing_group,value_pricing_strategy_name,Column only in warehouse,STRING,
+pricing_group_discount_strategies,,Table only in warehouse,TABLE,
+product,is_active,Type differs,INT64,boolean
+product,is_restock_reminder_enabled,Column only in connector,,boolean
+product,is_stock_tracked,Column only in connector,,boolean
+product,restock_reminder_quantity,Column only in connector,,integer
+rate_change_plans,,Table only in warehouse,TABLE,
+rate_changes,is_lease_paid,Type differs,INT64,boolean
+rate_changes,is_rent_change_notice_sent,Column only in warehouse,INT64,
+rate_changes,rent_change_id,Column only in connector,,bigint
+rate_changes,rent_change_manager_id,Column only in warehouse,STRING,
+rate_changes,rent_change_manager_name,Column only in warehouse,STRING,
+rate_changes,rent_change_notice_date,Column only in warehouse,DATE,
+rate_changes,target_rate,Column only in warehouse,NUMERIC,
+recurring_fees,active,Type differs,INT64,boolean
+recurring_fees,facility_id,Column only in connector,,character varying(255)
+retail_sales,,Table only in warehouse,TABLE,
+sms,created_at_utc,Column only in connector,,timestamp(6) without time zone
+sms,is_system,Column only in warehouse,INT64,
+sms,service_phone_number,Column only in warehouse,STRING,
+sms,workflow_name,Column only in warehouse,STRING,
+sms,workflow_run_id,Column only in warehouse,INT64,
+sms_conversation_resolutions,,Table only in warehouse,TABLE,
+sms_conversations,,Table only in warehouse,TABLE,
+spaces_historical,end_date,Column only in connector,,date
+spaces_historical,ins_coverage_type,Column only in warehouse,STRING,
+spaces_historical,ins_private_policy_expiration_date,Column only in warehouse,DATE,
+spaces_historical,last_rent_change_date,Column only in connector,,date
+spaces_historical,paid,Column only in connector,,integer
+spaces_historical,paid_through_date,Column only in connector,,date
+spaces_historical,target_rate,Column only in warehouse,NUMERIC,
+stor_track,boat,Column only in connector,,boolean
+stor_track,car,Column only in connector,,boolean
+stor_track,climate_controlled,Type differs,INT64,boolean
+stor_track,coverage,Column only in connector,,text
+stor_track,door_type,Column only in connector,,text
+stor_track,drive_up,Type differs,INT64,boolean
+stor_track,floor,Column only in connector,,integer
+stor_track,has_alarm,Column only in connector,,boolean
+stor_track,has_elevator,Type differs,INT64,boolean
+stor_track,has_outdoor_access,Column only in connector,,boolean
+stor_track,has_power,Column only in connector,,boolean
+stor_track,height,Column only in connector,,"numeric(19,2)"
+stor_track,humidity_controlled,Column only in connector,,boolean
+stor_track,latitude,Column only in warehouse,NUMERIC,
+stor_track,longitude,Column only in warehouse,NUMERIC,
+stor_track,other_vehicle,Column only in connector,,boolean
+stor_track,rentable_sqft,Column only in warehouse,INT64,
+stor_track,rv,Column only in connector,,boolean
+stor_track,total_sqft,Column only in warehouse,INT64,
+stor_track,year_built,Column only in warehouse,INT64,
+storefront_pricing_groups,,Table only in warehouse,TABLE,
+tasks,archived_at,Column only in warehouse,DATETIME,
+tasks,assigned_manager_groups,Column only in connector,,character varying[]
+tasks,assigned_managers,Column only in connector,,character varying[]
+tasks,assignee,Column only in warehouse,ARRAY<STRING>,
+tasks,completed_at,Column only in warehouse,DATETIME,
+tasks,created_by,Column only in connector,,character varying(255)
+tasks,description,Column only in warehouse,STRING,
+tasks,due_date,Type differs,DATETIME,date
+tasks,is_workflow_generated,Column only in connector,,boolean
+tasks,manager_created_by,Column only in warehouse,STRING,
+tasks,notification_date,Column only in connector,,date
+tasks,target_day,Column only in connector,,integer
+tasks,task_description,Column only in connector,,text
+tasks,task_title,Column only in connector,,character varying(1024)
+tasks,title,Column only in warehouse,STRING,
+tasks,workflow_name,Column only in warehouse,STRING,
+tasks,workflow_run_id,Column only in warehouse,INT64,
+unit_turnover,lease_discount_ids,Column only in warehouse,STRING,
+unit_turnover,lease_id_raw,Column only in connector,,bigint
+unit_turnover,pg_target_rate,Column only in warehouse,NUMERIC,
+unit_walkthrough,,Table only in warehouse,TABLE,
+units,is_reserved,Column only in warehouse,INT64,
+units,lease_id,Column only in warehouse,STRING,
+units,legacy_id,Column only in warehouse,STRING,
+units,rate_target,Column only in warehouse,NUMERIC,
+units,sitemap_rotation,Column only in warehouse,FLOAT64,
+units,sitemap_x,Column only in warehouse,FLOAT64,
+units,sitemap_y,Column only in warehouse,FLOAT64,
+units,unit_area,Column only in warehouse,NUMERIC,
+units,unit_description,Column only in warehouse,STRING,
+units,unit_volume,Column only in warehouse,NUMERIC,
+units,updated_at,Column only in warehouse,DATETIME,
+units,value_pricing_tier,Column only in warehouse,STRING,
+value_pricing_strategy_tiers,,Table only in warehouse,TABLE,
+walkthroughs,,Table only in connector,,TABLE
+workflow_conditions,,Table only in warehouse,TABLE,
+workflow_runs,,Table only in warehouse,TABLE,
+workflow_steps,,Table only in warehouse,TABLE,
+workflows,,Table only in warehouse,TABLE,
