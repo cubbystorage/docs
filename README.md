@@ -1,63 +1,76 @@
 # cubbystorage/docs
 
-Published static documentation site, served via GitHub Pages.
+The Cubby developer documentation site: <https://cubbystorage.github.io/docs/>.
 
-This repository contains **rendered output only** — there is no build tooling
-here. It is a deploy target, not a builder.
+GitHub Pages serves the `main` branch as it is. A change is live a minute or
+two after it merges, and `main` requires one approving review.
 
-## Contents
+## Pages
 
-- `api/index.html` — the external API documentation. This page is **self-contained**
-  (CSS and JS are inlined), so it does not depend on the shared asset folders.
-- `stylesheets/`, `javascripts/`, `images/`, `fonts/` — shared, fingerprinted
-  assets referenced by the other rendered pages.
-- `data-dictionary/`, `make-webhooks/`, `storefront-css/`, `index.html` — other
-  published pages/assets.
+| Path | Page | How to update it |
+|------|------|------------------|
+| `index.html` | Landing page, links to the four pages below | Edit the HTML |
+| `api/` | API Reference | Edit `api/_source/`; a workflow renders the page. See [API Reference](#api-reference-api) |
+| `data-dictionary/` | Data Warehouse: tables, columns and the change log | See [Data Warehouse](#data-warehouse-data-dictionary) |
+| `make-webhooks/` | Make.com Integration | Edit the HTML |
+| `storefront-css/` | Storefront CSS | Edit the HTML |
 
-## Updating the API docs (`api/index.html`)
+`stylesheets/`, `javascripts/`, `images/` and `fonts/` hold assets that the
+pages load. Each file name carries a hash that the pages link to, so do not
+rename the files.
 
-The API docs are authored in the main
-[`cubbystorage/cubby`](https://github.com/cubbystorage/cubby) repo under
-`doc/external-api/`. The current page is built with the **Node/Shins** pipeline
-(`doc/external-api/build_doc_shins`), which renders the Slate-flavored markdown
-without Docker and emits a single self-contained HTML file. To update this site:
+## API Reference (`api/`)
 
-1. In `cubby/doc/external-api`, edit the `*.md` sources and run `./build_doc_shins`
-   to regenerate `cubby/doc/external-api/html-shins/index.html`.
-2. Copy that file to `api/index.html` here. Because the output is self-contained,
-   that single file is the whole update — no asset folders need to be copied.
-3. Commit and push; GitHub Pages serves the update.
+Never edit `api/index.html` by hand: the workflow overwrites it. The page is
+built from `api/_source/`:
 
-See `cubby/doc/external-api/README.md` for the full build/deploy process and
-details on the Shins toolchain.
+- `external_api.md` — the whole reference.
+- `layout.ejs`, `highlight-monokai.css`, `logo.png` — the page template, the
+  code colours and the logo.
+- `build`, `package.json`, `package-lock.json` — the build. It renders the
+  markdown with [Shins](https://github.com/Mermade/shins).
 
-### History: this page used to be built with Slate
+To change the page:
 
-Previously `api/index.html` was produced by the Ruby/Docker **Slate** toolchain
-(`cubby/doc/external-api/build_doc`, the `slatedocs/slate` image) and referenced
-external fingerprinted assets (`../stylesheets/screen-<hash>.css`,
-`../javascripts/all-<hash>.js`, etc.) from the folders above. The project moved
-to Shins after the upstream Slate repository was removed from GitHub and its
-Docker image became unreliable to pull; Shins renders the same sources and its
-output was verified to match the Slate build (layout, sidebar nav, TOC, and
-Monokai code highlighting).
+1. Open a pull request that changes the files in `api/_source/`.
+2. Wait for the **Render API reference** workflow. It runs `api/_source/build`
+   and commits the new `api/index.html` to the pull request branch. If you
+   merge before it finishes, the page stays as it was and the workflow's run
+   on `main` fails.
+3. Check the rendered diff:
+   - **Expected:** your content change, plus renumbered heading anchors after
+     an inserted heading (`optional-properties-29` → `-30`).
+   - **Not expected:** styling or script changes. They mean that the template,
+     the CSS or `package-lock.json` changed.
+4. Get the pull request approved and merge it.
 
-If you ever rebuild the page with the canonical Slate `build_doc` instead, the
-output will again reference the external asset files — in that case copy
-`html/index.html` **and** the `html/stylesheets/`, `html/javascripts/`,
-`html/images/`, and `html/fonts/` folders together, keeping the fingerprinted
-filenames in sync so the references resolve.
+### Where the content comes from
 
-## Updating the data dictionary (`data-dictionary/`)
+The reference is written in the
+[`cubbystorage/cubby`](https://github.com/cubbystorage/cubby) repo, in
+`doc/external-api/external_api.md`. The copy here holds only what is live in
+production:
+
+- A change comes over when its release reaches production.
+- A docs-only correction comes over on its own.
+- Every change is made in `cubby` first. An edit made only here is lost at
+  the next release.
+
+### Rules for `api/_source/`
+
+- **Keep the underscore in the folder name.** GitHub Pages does not serve
+  folders that start with one.
+- **Keep `overrides` in `package.json`.** It forces a newer version of a Shins
+  dependency than Shins asks for.
+
+## Data Warehouse (`data-dictionary/`)
 
 `data-dictionary/index.html` renders `data-dictionary/schema.csv`, which sits
 next to it in this repo. The CSV is exported from the "Cubby-partner-data -
 Schema" Google Sheet, which the `syncSchema()` Apps Script in the schema helper
 spreadsheet keeps current.
 
-The page used to fetch that sheet straight from Google. That stopped working
-when a Workspace sharing policy change blocked anonymous access to the sheet,
-so the CSV is now committed here instead. To publish a schema change:
+To publish a schema change:
 
 1. Run `syncSchema()` in the helper spreadsheet.
 2. Run the `publish-data-dictionary` script. It downloads the sheet with your

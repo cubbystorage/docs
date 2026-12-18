@@ -1,0 +1,10 @@
+{
+  "name": "api-reference-build",
+  "private": true,
+  "dependencies": {
+    "shins": "2.6.0"
+  },
+  "overrides": {
+    "ejs": "^3.1.10"
+  }
+}

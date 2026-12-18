@@ -1,0 +1,41 @@
+#!/bin/bash
+#
+# Renders external_api.md into ../index.html with Shins. The "Render API
+# reference" workflow runs this on every pull request that changes this folder.
+# See ../../README.md.
+
+set -euo pipefail
+cd "$(dirname "$0")"
+SRC="$(pwd)"
+
+npm ci --ignore-scripts --no-audit --no-fund
+SHINS_MODULE="$SRC/node_modules/shins"
+
+# Shins reads its stylesheets, scripts, fonts and layout from one root folder,
+# so build that root in a temp dir: Shins' own assets, then ours on top.
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+cp -r "$SHINS_MODULE/pub" "$WORK/pub"
+cp -r "$SHINS_MODULE/source" "$WORK/source"
+cp logo.png "$WORK/source/images/logo.png"
+cp layout.ejs "$WORK/source/layouts/layout.ejs"
+cp highlight-monokai.css "$WORK/pub/css/monokai_sublime.css"
+
+# The reference is Slate-flavored markdown. These rewrites adapt it to Shins on
+# the temp copy only. Lines 1-6 are the YAML front matter and stay as they are.
+#   - '---' -> '***': Shins reads a bare '---' as a front-matter fence and cuts
+#     the page off there. '***' renders the same rule.
+#   - 'json-doc' -> 'json', 'commandline' -> 'shell': highlight.js does not know
+#     Slate's lexer names and would leave those blocks unhighlighted.
+awk 'NR<=6 {print; next}
+     /^---$/ {print "***"; next}
+     /^```json-doc$/ {print "```json"; next}
+     /^```commandline$/ {print "```shell"; next}
+     {print}' external_api.md > "$WORK/source/index.html.md"
+
+# --unsafe turns off Shins' sanitiser, which strips angle-bracket text from
+# inline code such as `<prefix>_<alpha>`.
+( cd "$WORK" && "$SRC/node_modules/.bin/shins" --unsafe --inline -r "$WORK" -o index.html source/index.html.md )
+
+cp "$WORK/index.html" "$SRC/../index.html"
+echo "Wrote api/index.html"

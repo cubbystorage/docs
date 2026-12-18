@@ -1,0 +1,139 @@
+<%#
+Custom Shins (EJS) layout for the Cubby External API docs.
+
+This is Shins' stock source/layouts/layout.ejs with the Cubby-specific
+customizations added:
+  - the cross-doc navigation block in the sidebar (logo + API Reference /
+    Data Warehouse / Make.com Integration links), and
+  - its supporting .docnav* CSS.
+%>
+<% var language_tabs = current_page.data.language_tabs || []; %>
+<% if (current_page.data.includes) { for (var include in current_page.data.includes) { %>
+  <% page_content += partial(current_page.data.includes[include]) %>
+<% } } %>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta content="IE=edge,chrome=1" http-equiv="X-UA-Compatible">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+    <title><%= current_page.data.title || "API Documentation" %></title>
+
+    <style>
+      /* Cross-doc navigation in the sidebar, matching the other Cubby docs pages */
+      a.docnav-logo { display: block; text-decoration: none; }
+      .docnav { padding: 0 28px 14px; }
+      .docnav-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #555; padding: 16px 0 6px; }
+      .docnav-link { display: block; color: #888; font-size: 13px; padding: 5px 0; text-decoration: none; white-space: nowrap; }
+      .docnav-link:hover { color: #fff; }
+      .docnav-link.active { color: #66d9ef; }
+    </style>
+    <%- stylesheet_link_tag('screen','screen') %>
+    <%- stylesheet_link_tag('print','print') %>
+    <%- stylesheet_link_tag(current_page.data.highlight_theme||'monokai_sublime','screen') %>
+    <% if (current_page.data.search) {%>
+      <%- javascript_include_tag("all") %>
+    <% } else { %>
+      <%- javascript_include_tag("all_nosearch") %>
+    <% } %>
+    <%- partial('head') %>
+  </head>
+
+  <body <% if (current_page.page_classes) {%>class="<%= current_page.page_classes %>" <% } %>data-languages="<%- language_array(current_page.data.language_tabs) %>">
+    <a href="#" id="nav-button">
+      <span>
+        NAV
+        <%- image_tag('navbar.png','Navigation') %>
+      </span>
+    </a>
+    <div class="toc-wrapper">
+      <a href="../" class="docnav-logo"><%- image_tag('logo.png','Logo','logo') %></a>
+      <div class="docnav">
+        <div class="docnav-label">Documentation</div>
+        <a href="../api/" class="docnav-link active">API Reference</a>
+        <a href="../data-dictionary/" class="docnav-link">Data Warehouse</a>
+        <a href="../make-webhooks/" class="docnav-link">Make.com Integration</a>
+      </div>
+      <% if (language_tabs.length>0) {%>
+        <div class="lang-selector">
+          <% for (var lang in language_tabs) { %>
+            <% if (typeof language_tabs[lang] === 'object') { %>
+              <a href="#" data-language-name="<%= Object.keys(language_tabs[lang])[0] %>"><%= language_tabs[lang][Object.keys(language_tabs[lang])[0]] %></a>
+            <% } else { %>
+              <a href="#" data-language-name="<%= language_tabs[lang] %>"><%= language_tabs[lang] %></a>
+            <% } %>
+          <% } %>
+        </div>
+      <% } %>
+      <% if (current_page.data.search) { %>
+        <div class="search">
+          <input type="text" class="search" id="input-search" placeholder="Search">
+        </div>
+        <ul class="search-results"></ul>
+      <% } %>
+      <%
+        /* Build the TOC the way Slate does.
+           Shins' toc_data() defaults to h1+h2 and only nests an h3 beneath an
+           h2, dropping "orphan" h3s that appear under an h1 with no intervening
+           h2 (e.g. the ### sections under # Introduction). Slate instead attaches
+           each heading to the nearest preceding heading of a smaller level, then
+           renders two levels (h1 + its direct children). Replicate that: an
+           orphan h3 becomes a direct child of the h1 and shows as toc-h2. */
+        var _hl = { h1:1, h2:2, h3:3, h4:4, h5:5, h6:6 };
+        var _re = /<(h[1-6])[^>]*\bid=['"]([^'"]+)['"][^>]*>([\s\S]*?)<\/\1>/gi;
+        var _m, _roots = [], _stack = [];
+        while ((_m = _re.exec(page_content)) !== null) {
+          var _n = { level:_hl[_m[1].toLowerCase()], id:_m[2], content:_m[3],
+                     title:_m[3].replace(/<[^>]+>/g,'').trim(), children:[] };
+          while (_stack.length && _stack[_stack.length-1].level >= _n.level) _stack.pop();
+          if (_stack.length) _stack[_stack.length-1].children.push(_n); else _roots.push(_n);
+          _stack.push(_n);
+        }
+      %>
+      <div id="toc" class="toc-list-h1">
+	  	<ul class="toc-list-h1">
+        <% for (var h1 of _roots) { %>
+          <li>
+            <a href="#<%= h1.id %>" class="toc-h1 toc-link" data-title="<%= h1.title %>"><%- h1.content %></a>
+            <% if (h1.children && (h1.children.length > 0)) { %>
+              <ul class="toc-list-h2">
+                <% for (var h2 of h1.children) { %>
+                  <li>
+                    <a href="#<%= h2.id %>" class="toc-h2 toc-link" data-title="<%= h2.title %>"><%- h2.content %></a>
+                  </li>
+                <% } %>
+              </ul>
+            <% } %>
+          </li>
+        <% } %>
+		</ul>
+      </div>
+      <% if (current_page.data.toc_footers) { %>
+        <ul class="toc-footer">
+          <% for (var footer in current_page.data.toc_footers) { %>
+            <li><%- current_page.data.toc_footers[footer] %></li>
+          <% } %>
+        </ul>
+      <% } %>
+    </div>
+    <div class="page-wrapper">
+      <div class="dark-box"></div>
+      <div class="content">
+        <%- page_content %>
+      </div>
+      <div class="dark-box">
+        <% if (language_tabs && language_tabs.length) { %>
+          <div class="lang-selector">
+            <% for (var lang in language_tabs) { %>
+              <% if (typeof language_tabs[lang] === 'object') { %>
+                <a href="#" data-language-name="<%= Object.keys(language_tabs[lang])[0] %>"><%= language_tabs[lang][Object.keys(language_tabs[lang])[0]]  %></a>
+              <% } else { %>
+                <a href="#" data-language-name="<%= language_tabs[lang] %>"><%= language_tabs[lang] %></a>
+              <% } %>
+            <% } %>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </body>
+</html>
