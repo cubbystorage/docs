@@ -8,6 +8,8 @@ code_clipboard: true
 # Introduction
 This is a JSON HTTP API.  It is not a RESTful API.
 
+TEMPORARY LINE to test the render workflow.
+
 In contrast to REST, which is focused on the _transfer of state_ between server and client,
 this API is oriented around _actions_ that can be performed on system entities. Errors are
 reported via standard HTTP status codes with a structured JSON body — see [Errors](#errors).
