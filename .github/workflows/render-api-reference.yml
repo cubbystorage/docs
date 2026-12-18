@@ -1,5 +1,6 @@
 # Renders api/_source/external_api.md into api/index.html and commits the result
 # to the pull request branch, so nobody builds the page on their own machine.
+# On main it only checks: a page that does not match its source fails the run.
 name: Render API reference
 
 on:
@@ -7,23 +8,33 @@ on:
     paths:
       - 'api/_source/**'
       - '.github/workflows/render-api-reference.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'api/**'
+      - '.github/workflows/render-api-reference.yml'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: render-api-reference-${{ github.head_ref }}
+  group: render-api-reference-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
   render:
     # A fork's pull request gets a read-only token, so the commit step would fail.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
+      # The build runs third-party packages, so the token stays out of the git
+      # config and goes to the push step only.
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.head_ref }}
+          persist-credentials: false
 
       - uses: actions/setup-node@v6
         with:
@@ -35,6 +46,9 @@ jobs:
         run: api/_source/build
 
       - name: Commit the rendered page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
         run: |
           if git diff --quiet -- api/index.html; then
             echo "api/index.html is already up to date."
@@ -44,4 +58,29 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add api/index.html
           git commit -m "Render API reference"
-          git push
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${BRANCH}"
+
+  check-main:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: api/_source/package-lock.json
+
+      - name: Render
+        run: api/_source/build
+
+      - name: Check that the published page matches its source
+        run: |
+          if ! git diff --quiet -- api/index.html; then
+            echo "::error::api/index.html on main does not match api/_source. A pull request was merged before its render finished, or the page was edited by hand. Open a pull request that touches api/_source to render it again."
+            git diff --stat -- api/index.html
+            exit 1
+          fi

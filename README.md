@@ -35,7 +35,8 @@ To change the page:
 1. Open a pull request that changes the files in `api/_source/`.
 2. Wait for the **Render API reference** workflow. It runs `api/_source/build`
    and commits the new `api/index.html` to the pull request branch. If you
-   merge before it finishes, the page stays as it was.
+   merge before it finishes, the page stays as it was and the workflow's run
+   on `main` fails.
 3. Check the rendered diff:
    - **Expected:** your content change, plus renumbered heading anchors after
      an inserted heading (`optional-properties-29` → `-30`).

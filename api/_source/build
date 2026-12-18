@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 SRC="$(pwd)"
 
-npm ci --no-audit --no-fund
+npm ci --ignore-scripts --no-audit --no-fund
 SHINS_MODULE="$SRC/node_modules/shins"
 
 # Shins reads its stylesheets, scripts, fonts and layout from one root folder,
