@@ -131,9 +131,8 @@ already adds.
 - `connector/schema.csv` — every table and column the connector can query,
   with types from the connector database and descriptions and notes from the
   connector's own schema notes in the `cubby` repo (the same text the
-  connector gives the AI assistant). Where a column has no connector
-  description, the page shows the data warehouse description for the same
-  table and column, marked **Warehouse**.
+  connector gives the AI assistant). Columns the notes don't describe show
+  "No description yet".
 - `connector/differences.csv` — tables and columns that exist only in the
   warehouse or only in the connector, and columns whose types differ. The
   page's **Data warehouse differences** view lists them with a count per kind.

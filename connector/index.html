@@ -336,11 +336,6 @@
       background: rgba(0,0,0,.3); padding: 1px 5px; border-radius: 3px; color: #e6db74;
       font-family: Consolas, "Liberation Mono", Menlo, monospace; font-size: 12px; font-style: normal;
     }
-    .wh-desc { color: #6f7680; }
-    .wh-tag {
-      display: inline-block; font-size: 10px; font-style: normal; color: #7a8290;
-      border: 1px solid #3a3d42; border-radius: 3px; padding: 0 5px; margin-right: 6px; vertical-align: 1px;
-    }
     .note-toggle {
       display: inline-block; margin-top: 6px; font-style: normal; font-size: 12px;
       color: #66d9ef; cursor: pointer; user-select: none;
@@ -469,9 +464,7 @@
       </p>
       <h2>Getting around</h2>
       <ul>
-        <li><strong>Tables</strong> lists every table and column the connector can query. Where the connector has no
-          description of its own for a column, you'll see the matching data warehouse description, marked
-          <span class="wh-tag">Warehouse</span>. Some tables have notes on how to query them correctly; open them with
+        <li><strong>Tables</strong> lists every table and column the connector can query. Some tables have notes on how to query them correctly; open them with
           <em>Show notes</em>.</li>
         <li><strong>Data warehouse differences</strong> lists what is in one place and not the other.</li>
       </ul>
@@ -484,7 +477,6 @@
 // Published alongside this page by the publish-data-dictionary script (see README).
 var SCHEMA_URL    = 'schema.csv';
 var DIFF_URL      = 'differences.csv';
-var WAREHOUSE_URL = '../data-dictionary/schema.csv';
 
 var CODE_STYLE = 'background:rgba(0,0,0,.3);padding:2px 6px;border-radius:3px;color:#e6db74;font-family:monospace';
 var SUBS = {
@@ -494,7 +486,7 @@ var SUBS = {
 };
 
 var view = 'intro';
-var SCHEMA = null, DIFFS = null, WH = {};
+var SCHEMA = null, DIFFS = null;
 var notesOpen = {};
 
 // ── CSV (RFC 4180: quoted fields, doubled quotes) ─────────────────────────────
@@ -542,12 +534,8 @@ function show(id, on, disp) { document.getElementById(id).style.display = on ? (
 // ── Loading ───────────────────────────────────────────────────────────────────
 function loadSchema() {
   if (SCHEMA) return Promise.resolve();
-  return Promise.all([
-    fetchCSV(SCHEMA_URL),
-    fetchCSV(WAREHOUSE_URL).catch(function () { return []; })
-  ]).then(function (res) {
-    SCHEMA = res[0];
-    res[1].forEach(function (r) { if (r.Column_Name && r.Description) WH[r.Table_Name + '.' + r.Column_Name] = r.Description; });
+  return fetchCSV(SCHEMA_URL).then(function (rows) {
+    SCHEMA = rows;
     var tables = SCHEMA.filter(function (r) { return !r.Column_Name; }).map(function (r) { return r.Table_Name; }).sort();
     var toc = document.getElementById('toc-tables');
     toc.innerHTML = '<a class="toc-link" onclick="filterTable(\'\');return false;">All tables</a>';
@@ -656,8 +644,7 @@ function renderTables(tbl, q, ql) {
   var rows = SCHEMA.filter(function (r) {
     if (tbl && r.Table_Name !== tbl) return false;
     if (!ql) return true;
-    var wh = r.Column_Name && !r.Description ? (WH[r.Table_Name + '.' + r.Column_Name] || '') : '';
-    return (r.Table_Name + ' ' + r.Column_Name + ' ' + r.Data_Type + ' ' + r.Description + ' ' + r.Note + ' ' + wh).toLowerCase().indexOf(ql) >= 0;
+    return (r.Table_Name + ' ' + r.Column_Name + ' ' + r.Data_Type + ' ' + r.Description + ' ' + r.Note).toLowerCase().indexOf(ql) >= 0;
   });
   var html = '', cols = 0, tabs = 0;
   rows.forEach(function (r) {
@@ -675,7 +662,6 @@ function renderTables(tbl, q, ql) {
       cols++;
       var d;
       if (r.Description) d = fmt(r.Description, q);
-      else if (WH[r.Table_Name + '.' + r.Column_Name]) d = '<span class="wh-desc"><span class="wh-tag" title="No connector description yet; this is the matching data warehouse description">Warehouse</span>' + fmt(WH[r.Table_Name + '.' + r.Column_Name], q) + '</span>';
       else d = '<span class="no-desc">No description yet</span>';
       html += '<tr><td class="cell-table">' + mark(esc(r.Table_Name), q) + '</td><td class="cell-column">' + mark(esc(r.Column_Name), q)
            +  '</td><td class="cell-type">' + mark(esc(r.Data_Type), q) + '</td><td class="cell-desc">' + d + '</td></tr>';
