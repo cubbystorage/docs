@@ -1,0 +1,744 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta content="IE=edge,chrome=1" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Cubby Connector</title>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0; padding: 0;
+      font-size: 14px;
+      background: #2e3136;
+      color: #aaa;
+      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    /* ── Sidebar ── */
+    .toc-wrapper {
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      width: 230px;
+      background: #1e2127;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 20px;
+    }
+    .toc-logo {
+      padding: 20px 20px 14px;
+      font-size: 20px;
+      font-weight: 800;
+      color: #fff;
+      letter-spacing: -0.03em;
+      text-decoration: none;
+      display: block;
+    }
+    .toc-nav {
+      padding: 0 15px;
+      flex: 1;
+      overflow-y: auto;
+    }
+    .toc-section-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: #555;
+      padding: 16px 0 6px;
+    }
+    .toc-link {
+      display: block;
+      color: #888;
+      font-size: 12px;
+      padding: 4px 0;
+      text-decoration: none;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    .toc-link:hover { color: #fff; }
+    .toc-link.active { color: #66d9ef; }
+    .toc-divider {
+      border: none;
+      border-top: 1px solid #2a2d33;
+      margin: 12px 0;
+    }
+    #toc-tables { margin-top: 0; }
+
+    /* ── Main layout ── */
+    .page-wrapper {
+      margin-left: 230px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .page-header {
+      padding: 36px 40px 0;
+      max-width: 1200px;
+    }
+    .page-header h1 {
+      font-size: 24px;
+      font-weight: 700;
+      color: #fff;
+      margin: 0 0 8px;
+    }
+    .page-header p {
+      color: #888;
+      font-size: 13.5px;
+      margin: 0 0 24px;
+      line-height: 1.6;
+    }
+
+    /* ── Controls bar ── */
+    .controls {
+      padding: 0 40px 20px;
+      max-width: 1200px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .search-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 200px;
+      max-width: 400px;
+    }
+    .search-wrap svg {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #555;
+      pointer-events: none;
+    }
+    .search-wrap input {
+      width: 100%;
+      background: #1a1d23;
+      border: 1px solid #3a3d42;
+      border-radius: 5px;
+      color: #ddd;
+      font-size: 13px;
+      padding: 8px 12px 8px 32px;
+      outline: none;
+      transition: border-color .15s;
+    }
+    .search-wrap input:focus { border-color: #66d9ef; }
+    .search-wrap input::placeholder { color: #555; }
+
+    select.filter-select {
+      background: #1a1d23;
+      border: 1px solid #3a3d42;
+      border-radius: 5px;
+      color: #ddd;
+      font-size: 13px;
+      padding: 8px 28px 8px 11px;
+      outline: none;
+      cursor: pointer;
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23666'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      transition: border-color .15s;
+    }
+    select.filter-select:focus { border-color: #66d9ef; }
+
+    .result-count {
+      font-size: 12px;
+      color: #555;
+      margin-left: auto;
+      white-space: nowrap;
+    }
+
+    /* ── Loading / error states ── */
+    .status-message {
+      padding: 60px 40px;
+      text-align: center;
+      font-size: 14px;
+    }
+    .status-message.loading { color: #555; }
+    .status-message.error { color: #f92672; }
+    .spinner {
+      display: inline-block;
+      width: 20px; height: 20px;
+      border: 2px solid #333;
+      border-top-color: #66d9ef;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      margin-bottom: 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Table ── */
+    .table-wrap {
+      padding: 0 40px 60px;
+      overflow-x: auto;
+    }
+
+    table.dd-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    table.dd-table thead {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    table.dd-table thead th {
+      background: #1a1d23;
+      color: #888;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 1px solid #3a3d42;
+      white-space: nowrap;
+      user-select: none;
+      cursor: pointer;
+      transition: color .15s;
+    }
+    table.dd-table thead th:hover { color: #ccc; }
+    table.dd-table thead th.sort-asc,
+    table.dd-table thead th.sort-desc { color: #66d9ef; }
+
+    .sort-icon { margin-left: 5px; opacity: .4; font-size: 10px; }
+    th.sort-asc .sort-icon, th.sort-desc .sort-icon { opacity: 1; }
+
+    table.dd-table tbody tr {
+      border-bottom: 1px solid #272a2f;
+      transition: background .1s;
+    }
+    table.dd-table tbody tr:hover { background: rgba(255,255,255,.03); }
+
+    table.dd-table td {
+      padding: 10px 14px;
+      vertical-align: top;
+      line-height: 1.55;
+    }
+
+    .cell-table {
+      font-family: Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 12.5px;
+      color: #e0e0e0;
+      white-space: nowrap;
+    }
+    .cell-column {
+      font-family: Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 12.5px;
+      color: #a6e22e;
+      white-space: nowrap;
+    }
+    .cell-type {
+      font-family: Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 11.5px;
+      color: #66d9ef;
+      white-space: nowrap;
+    }
+    .cell-desc { color: #999; max-width: 520px; }
+
+    .row-table-header td { background: #22252b; }
+    .row-table-header .cell-table { font-size: 13.5px; font-weight: 700; color: #fff; }
+    .row-table-header .cell-desc { color: #888; font-style: italic; }
+    .badge-table {
+      display: inline-block;
+      background: rgba(102,217,239,.1);
+      color: #66d9ef;
+      border: 1px solid rgba(102,217,239,.25);
+      border-radius: 3px;
+      font-size: 10px;
+      font-family: Consolas, monospace;
+      padding: 1px 6px;
+      vertical-align: middle;
+      margin-left: 6px;
+      font-weight: 400;
+    }
+    .empty-state {
+      padding: 60px 40px;
+      text-align: center;
+      color: #555;
+      font-size: 14px;
+      display: none;
+    }
+    mark {
+      background: rgba(102,217,239,.25);
+      color: #fff;
+      border-radius: 2px;
+      padding: 0 1px;
+    }
+    .no-desc { color: #444; font-style: italic; }
+
+    /* ── Accordion (Tables) ── */
+    .toc-accordion {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: color .15s;
+    }
+    .toc-accordion:hover { color: #999; }
+    .toc-accordion.active { color: #66d9ef; }
+    .acc-caret { font-size: 9px; transition: transform .15s; }
+
+    /* ── Introduction view ── */
+    .intro-wrap {
+      padding: 0 40px 60px;
+      max-width: 820px;
+    }
+    .intro-wrap h2 {
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      margin: 26px 0 10px;
+    }
+    .intro-wrap h2:first-child { margin-top: 4px; }
+    .intro-wrap p {
+      color: #aaa;
+      font-size: 14px;
+      line-height: 1.7;
+      margin: 0 0 14px;
+    }
+    .intro-wrap ul {
+      color: #aaa;
+      font-size: 14px;
+      line-height: 1.7;
+      margin: 0 0 14px;
+      padding-left: 20px;
+    }
+    .intro-wrap li { margin-bottom: 6px; }
+    .intro-wrap strong { color: #ddd; }
+    .intro-wrap code {
+      background: rgba(0,0,0,.3);
+      padding: 2px 6px;
+      border-radius: 3px;
+      color: #e6db74;
+      font-family: Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 12.5px;
+    }
+
+
+    /* ── Connector additions ── */
+    .cell-desc code, .note-body code, .intro-wrap td code {
+      background: rgba(0,0,0,.3); padding: 1px 5px; border-radius: 3px; color: #e6db74;
+      font-family: Consolas, "Liberation Mono", Menlo, monospace; font-size: 12px; font-style: normal;
+    }
+    .wh-desc { color: #6f7680; }
+    .wh-tag {
+      display: inline-block; font-size: 10px; font-style: normal; color: #7a8290;
+      border: 1px solid #3a3d42; border-radius: 3px; padding: 0 5px; margin-right: 6px; vertical-align: 1px;
+    }
+    .note-toggle {
+      display: inline-block; margin-top: 6px; font-style: normal; font-size: 12px;
+      color: #66d9ef; cursor: pointer; user-select: none;
+    }
+    .note-toggle:hover { text-decoration: underline; }
+    .note-body {
+      display: none; margin-top: 8px; padding: 10px 12px; border-left: 2px solid #66d9ef;
+      background: rgba(0,0,0,.18); color: #aaa; font-style: normal; line-height: 1.6;
+    }
+    .note-body.open { display: block; }
+    .badge-kind {
+      display: inline-block; border-radius: 3px; font-size: 11px; padding: 1px 7px; white-space: nowrap;
+      border: 1px solid #3a3d42; color: #bbb;
+    }
+    .badge-kind.wh   { color: #e6db74; border-color: rgba(230,219,116,.35); background: rgba(230,219,116,.08); }
+    .badge-kind.cn   { color: #a6e22e; border-color: rgba(166,226,46,.35);  background: rgba(166,226,46,.08); }
+    .badge-kind.type { color: #fd971f; border-color: rgba(253,151,31,.4);   background: rgba(253,151,31,.08); }
+    .sum-table { border-collapse: collapse; margin: 4px 0 18px; font-size: 14px; }
+    .sum-table td { padding: 5px 18px 5px 0; color: #aaa; border-bottom: 1px solid #272a2f; }
+    .sum-table td.n { text-align: right; color: #fff; font-variant-numeric: tabular-nums; }
+    .sum-table a { color: #66d9ef; cursor: pointer; text-decoration: none; }
+    .sum-table a:hover { text-decoration: underline; }
+    .intro-wrap a { color: #66d9ef; text-decoration: none; cursor: pointer; }
+    .intro-wrap a:hover { text-decoration: underline; }
+  </style>
+</head>
+
+<body>
+
+  <!-- Sidebar -->
+  <div class="toc-wrapper">
+    <a href="../" class="toc-logo">
+      <img src="../images/logo-95c97c83.png" alt="Cubby" style="max-width:160px; padding: 20px 20px 0; display:block;">
+    </a>
+    <div class="toc-nav">
+      <div class="toc-section-label">Documentation</div>
+      <a href="../api/" class="toc-link">API Reference</a>
+      <a href="../data-dictionary/" class="toc-link">Data Warehouse</a>
+      <a href="../connector/" id="nav-home" class="toc-link" onclick="go('intro');return false;">Cubby Connector</a>
+      <a href="../make-webhooks/" class="toc-link">Make.com Integration</a>
+      <a href="../storefront-css/" class="toc-link">Storefront CSS</a>
+      <hr class="toc-divider">
+      <a id="nav-intro" class="toc-link" href="#intro" onclick="go('intro');return false;">Introduction</a>
+      <a id="nav-diff" class="toc-link" href="#differences" onclick="go('differences');return false;">Data warehouse differences</a>
+      <a class="toc-section-label toc-accordion" id="tables-toggle" onclick="toggleTables();return false;">Tables <span class="acc-caret">&#9656;</span></a>
+      <div id="toc-tables" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="page-wrapper">
+
+    <div class="page-header">
+      <h1 id="page-title">Cubby Connector</h1>
+      <p id="page-sub"></p>
+    </div>
+
+    <!-- Differences intro (shown above the differences table) -->
+    <div class="intro-wrap" id="diff-intro" style="display:none;padding-bottom:12px">
+      <p>
+        The connector and the data warehouse are built by separate pipelines today. This page lists every table and
+        column that exists on only one side, and every column stored as a different type. As the pipelines come
+        together, entries will disappear from this list.
+      </p>
+      <table class="sum-table" id="diff-summary"></table>
+      <p>
+        Most type differences are yes/no flags: the warehouse stores them as <code>1</code> or <code>0</code>
+        (<code>INT64</code>), while the connector stores them as <code>true</code> or <code>false</code>. Warehouse
+        types are BigQuery types; connector types are PostgreSQL types.
+      </p>
+      <!-- OTHER DIFFERENCES: differences in meaning that the generated list can't show (same column, different
+           rows or values) go here as an <h2>Other differences</h2> section with a <ul>. -->
+    </div>
+
+    <!-- Tables / differences controls -->
+    <div class="controls" id="controls" style="display:none">
+      <div class="search-wrap">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input type="text" id="search-input" placeholder="Search tables, columns, descriptions…" oninput="applyFilters()">
+      </div>
+      <select class="filter-select" id="table-select" onchange="applyFilters()">
+        <option value="">All tables</option>
+      </select>
+      <select class="filter-select" id="kind-select" onchange="applyFilters()" style="display:none">
+        <option value="">All differences</option>
+      </select>
+      <span class="result-count" id="result-count"></span>
+    </div>
+
+    <div id="status" class="status-message loading" style="display:none">
+      <div class="spinner"></div><br>Loading…
+    </div>
+
+    <div class="table-wrap" id="table-wrap" style="display:none">
+      <table class="dd-table">
+        <thead id="dd-thead"></thead>
+        <tbody id="dd-tbody"></tbody>
+      </table>
+      <div class="empty-state" id="empty-state">Nothing matches.</div>
+    </div>
+
+    <!-- Introduction -->
+    <div class="intro-wrap" id="intro-wrap" style="display:none">
+      <h2>About the Cubby Connector</h2>
+      <p>
+        The Cubby Connector lets an AI assistant such as Claude or ChatGPT read your Cubby data and build reports,
+        dashboards and charts from it. Once you connect it to your Cubby account, the assistant can look up the tables
+        listed here and query them for the organization you chose when you connected. It only ever sees that
+        organization's data.
+      </p>
+      <!-- CONNECTION INSTRUCTIONS: add a link to the connection instructions here when they are published. -->
+      <h2>How this relates to the data warehouse</h2>
+      <p>
+        The connector and the <a href="../data-dictionary/">data warehouse</a> describe the same business: facilities,
+        units, leases, contacts, payments, communications and more. Today they are built by two separate pipelines, so
+        some tables and columns exist on only one side, and a few columns are stored as different types.
+        <a onclick="go('differences')">Data warehouse differences</a> lists every one of them. We are bringing the two
+        pipelines together, and that list will shrink until it is empty.
+      </p>
+      <h2>Getting around</h2>
+      <ul>
+        <li><strong>Tables</strong> lists every table and column the connector can query. Where the connector has no
+          description of its own for a column, you'll see the matching data warehouse description, marked
+          <span class="wh-tag">Warehouse</span>. Some tables have notes on how to query them correctly; open them with
+          <em>Show notes</em>.</li>
+        <li><strong>Data warehouse differences</strong> lists what is in one place and not the other.</li>
+      </ul>
+      <p>Both lists are generated from the connector and the data warehouse themselves, so they stay current.</p>
+    </div>
+
+  </div>
+
+<script>
+// Published alongside this page by the publish-data-dictionary script (see README).
+var SCHEMA_URL    = 'schema.csv';
+var DIFF_URL      = 'differences.csv';
+var WAREHOUSE_URL = '../data-dictionary/schema.csv';
+
+var CODE_STYLE = 'background:rgba(0,0,0,.3);padding:2px 6px;border-radius:3px;color:#e6db74;font-family:monospace';
+var SUBS = {
+  intro: 'Tables and columns your AI assistant can query through the Cubby Connector.',
+  tables: 'Every table and column the Cubby Connector can query. Click a table in the sidebar to filter, or search below.',
+  differences: 'What is in the Cubby Connector and not the data warehouse, or the other way round.'
+};
+
+var view = 'intro';
+var SCHEMA = null, DIFFS = null, WH = {};
+var notesOpen = {};
+
+// ── CSV (RFC 4180: quoted fields, doubled quotes) ─────────────────────────────
+function parseCSV(text) {
+  var rows = [], row = [], cur = '', q = false;
+  for (var i = 0; i < text.length; i++) {
+    var ch = text[i];
+    if (q) {
+      if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+      else cur += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === ',') { row.push(cur); cur = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(cur); rows.push(row); row = []; cur = '';
+    } else cur += ch;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  var head = rows.shift() || [];
+  return rows.filter(function (r) { return r.join('').trim(); }).map(function (r) {
+    var o = {}; head.forEach(function (h, k) { o[h.trim()] = (r[k] || '').trim(); }); return o;
+  });
+}
+function fetchCSV(url) {
+  return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ': HTTP ' + r.status); return r.text(); }).then(parseCSV);
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function mark(html, q) {
+  if (!q) return html;
+  var re = new RegExp('(' + esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![^<]*>)', 'gi');
+  return html.replace(re, '<mark>$1</mark>');
+}
+// Descriptions use `code` spans; notes also use " * " bullets.
+function fmt(s, q) {
+  var h = esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+  return mark(h, q);
+}
+function fmtNote(s, q) {
+  return fmt(s, q).replace(/(^|\s)\* /g, '<br><br>&bull; ').replace(/^<br><br>/, '');
+}
+function show(id, on, disp) { document.getElementById(id).style.display = on ? (disp || 'block') : 'none'; }
+
+// ── Loading ───────────────────────────────────────────────────────────────────
+function loadSchema() {
+  if (SCHEMA) return Promise.resolve();
+  return Promise.all([
+    fetchCSV(SCHEMA_URL),
+    fetchCSV(WAREHOUSE_URL).catch(function () { return []; })
+  ]).then(function (res) {
+    SCHEMA = res[0];
+    res[1].forEach(function (r) { if (r.Column_Name && r.Description) WH[r.Table_Name + '.' + r.Column_Name] = r.Description; });
+    var tables = SCHEMA.filter(function (r) { return !r.Column_Name; }).map(function (r) { return r.Table_Name; }).sort();
+    var toc = document.getElementById('toc-tables');
+    toc.innerHTML = '<a class="toc-link" onclick="filterTable(\'\');return false;">All tables</a>';
+    tables.forEach(function (t) {
+      var a = document.createElement('a');
+      a.className = 'toc-link'; a.id = 'toc-' + t; a.textContent = t; a.href = '#table-' + t;
+      a.onclick = function () { filterTable(t); return false; };
+      toc.appendChild(a);
+    });
+  });
+}
+function loadDiffs() {
+  if (DIFFS) return Promise.resolve();
+  return fetchCSV(DIFF_URL).then(function (d) { DIFFS = d; buildSummary(); });
+}
+
+// ── Views ─────────────────────────────────────────────────────────────────────
+function go(v, table) {
+  view = v;
+  ['nav-intro', 'nav-diff', 'tables-toggle', 'nav-home'].forEach(function (id) { document.getElementById(id).classList.remove('active'); });
+  show('intro-wrap', v === 'intro');
+  show('diff-intro', v === 'differences');
+  show('controls', false); show('table-wrap', false);
+  document.getElementById('page-sub').innerHTML = SUBS[v];
+  document.getElementById('page-title').textContent =
+    v === 'intro' ? 'Cubby Connector' : v === 'tables' ? 'Connector tables' : 'Data warehouse differences';
+  document.getElementById(v === 'intro' ? 'nav-intro' : v === 'tables' ? 'tables-toggle' : 'nav-diff').classList.add('active');
+  var hash = v === 'tables' ? (table ? '#table-' + table : '#tables') : '#' + v;
+  if (location.hash !== hash) history.replaceState(null, '', v === 'intro' ? location.pathname : hash);
+  if (v === 'intro') { window.scrollTo(0, 0); return; }
+
+  show('status', true);
+  var ready = v === 'tables' ? loadSchema() : loadDiffs();
+  ready.then(function () {
+    if (view !== v) return;
+    show('status', false);
+    setupControls(table || '');
+    show('controls', true, 'flex'); show('table-wrap', true);
+    applyFilters();
+  }).catch(function (err) {
+    var s = document.getElementById('status');
+    s.className = 'status-message error';
+    s.innerHTML = '⚠️ Failed to load.<br><small>' + esc(err.message) + '</small>';
+  });
+}
+
+function setupControls(table) {
+  var sel = document.getElementById('table-select');
+  var rows = view === 'tables' ? SCHEMA : DIFFS;
+  var names = [];
+  rows.forEach(function (r) { if (names.indexOf(r.Table_Name) < 0) names.push(r.Table_Name); });
+  names.sort();
+  sel.innerHTML = '<option value="">All tables</option>' + names.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
+  sel.value = table;
+  var kind = document.getElementById('kind-select');
+  if (view === 'differences') {
+    var kinds = [];
+    DIFFS.forEach(function (r) { if (kinds.indexOf(r.Difference) < 0) kinds.push(r.Difference); });
+    kinds.sort();
+    var keep = kind.value;
+    kind.innerHTML = '<option value="">All differences</option>' + kinds.map(function (k) { return '<option>' + esc(k) + '</option>'; }).join('');
+    kind.value = kinds.indexOf(keep) >= 0 ? keep : '';
+    kind.style.display = '';
+  } else kind.style.display = 'none';
+  document.getElementById('search-input').placeholder =
+    view === 'tables' ? 'Search tables, columns, descriptions…' : 'Search tables and columns…';
+  var heads = view === 'tables' ? ['Table', 'Column', 'Type', 'Description'] : ['Table', 'Column', 'Difference', 'Warehouse type', 'Connector type'];
+  document.getElementById('dd-thead').innerHTML = '<tr>' + heads.map(function (h) { return '<th style="cursor:default">' + h + '</th>'; }).join('') + '</tr>';
+}
+
+function filterTable(t) {
+  document.getElementById('search-input').value = '';
+  if (view !== 'tables') go('tables', t);
+  else {
+    document.getElementById('table-select').value = t;
+    history.replaceState(null, '', t ? '#table-' + t : '#tables');
+    applyFilters();
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function toggleTables() {
+  var box = document.getElementById('toc-tables');
+  var open = box.style.display !== 'none';
+  box.style.display = open ? 'none' : 'block';
+  document.querySelector('#tables-toggle .acc-caret').innerHTML = open ? '&#9656;' : '&#9662;';
+  if (view !== 'tables') go('tables');
+}
+
+function filterKind(k) {
+  if (view !== 'differences') go('differences');
+  document.getElementById('kind-select').value = k;
+  applyFilters();
+}
+
+// ── Filter + render ───────────────────────────────────────────────────────────
+function applyFilters() {
+  var q = document.getElementById('search-input').value.trim();
+  var ql = q.toLowerCase();
+  var tbl = document.getElementById('table-select').value;
+  document.querySelectorAll('#toc-tables .toc-link').forEach(function (a) { a.classList.toggle('active', a.id === 'toc-' + tbl); });
+  if (view === 'tables') renderTables(tbl, q, ql); else renderDiffs(tbl, q, ql);
+}
+
+function renderTables(tbl, q, ql) {
+  var rows = SCHEMA.filter(function (r) {
+    if (tbl && r.Table_Name !== tbl) return false;
+    if (!ql) return true;
+    var wh = r.Column_Name && !r.Description ? (WH[r.Table_Name + '.' + r.Column_Name] || '') : '';
+    return (r.Table_Name + ' ' + r.Column_Name + ' ' + r.Data_Type + ' ' + r.Description + ' ' + r.Note + ' ' + wh).toLowerCase().indexOf(ql) >= 0;
+  });
+  var html = '', cols = 0, tabs = 0;
+  rows.forEach(function (r) {
+    if (!r.Column_Name) {
+      tabs++;
+      var desc = r.Description ? fmt(r.Description, q) : '<span class="no-desc">No description yet</span>';
+      if (r.Note) {
+        var open = notesOpen[r.Table_Name] || (ql && r.Note.toLowerCase().indexOf(ql) >= 0);
+        desc += '<br><span class="note-toggle" onclick="toggleNote(this,\'' + r.Table_Name + '\')">' + (open ? 'Hide notes' : 'Show notes') + '</span>'
+             +  '<div class="note-body' + (open ? ' open' : '') + '">' + fmtNote(r.Note, q) + '</div>';
+      }
+      html += '<tr class="row-table-header"><td class="cell-table">' + mark(esc(r.Table_Name), q) + '<span class="badge-table">TABLE</span></td>'
+           +  '<td class="cell-column" colspan="2"></td><td class="cell-desc">' + desc + '</td></tr>';
+    } else {
+      cols++;
+      var d;
+      if (r.Description) d = fmt(r.Description, q);
+      else if (WH[r.Table_Name + '.' + r.Column_Name]) d = '<span class="wh-desc"><span class="wh-tag" title="No connector description yet; this is the matching data warehouse description">Warehouse</span>' + fmt(WH[r.Table_Name + '.' + r.Column_Name], q) + '</span>';
+      else d = '<span class="no-desc">No description yet</span>';
+      html += '<tr><td class="cell-table">' + mark(esc(r.Table_Name), q) + '</td><td class="cell-column">' + mark(esc(r.Column_Name), q)
+           +  '</td><td class="cell-type">' + mark(esc(r.Data_Type), q) + '</td><td class="cell-desc">' + d + '</td></tr>';
+    }
+  });
+  finish(html, cols + ' column' + (cols !== 1 ? 's' : '') + ' across ' + tabs + ' table' + (tabs !== 1 ? 's' : ''));
+}
+
+function toggleNote(el, t) {
+  var body = el.nextElementSibling;
+  var open = !body.classList.contains('open');
+  body.classList.toggle('open', open);
+  el.textContent = open ? 'Hide notes' : 'Show notes';
+  notesOpen[t] = open;
+}
+
+var KIND_CLASS = {
+  'Table only in warehouse': 'wh', 'Column only in warehouse': 'wh',
+  'Table only in connector': 'cn', 'Column only in connector': 'cn', 'Type differs': 'type'
+};
+function renderDiffs(tbl, q, ql) {
+  var kind = document.getElementById('kind-select').value;
+  var rows = DIFFS.filter(function (r) {
+    if (tbl && r.Table_Name !== tbl) return false;
+    if (kind && r.Difference !== kind) return false;
+    return !ql || (r.Table_Name + ' ' + r.Column_Name + ' ' + r.Difference + ' ' + r.Warehouse_Type + ' ' + r.Connector_Type).toLowerCase().indexOf(ql) >= 0;
+  });
+  var html = rows.map(function (r) {
+    var tcell = r.Difference === 'Table only in warehouse'
+      ? '<a href="../data-dictionary/" style="color:inherit">' + mark(esc(r.Table_Name), q) + '</a>'
+      : mark(esc(r.Table_Name), q);
+    return '<tr><td class="cell-table">' + tcell + '</td><td class="cell-column">' + mark(esc(r.Column_Name), q) + '</td>'
+         + '<td><span class="badge-kind ' + (KIND_CLASS[r.Difference] || '') + '">' + esc(r.Difference) + '</span></td>'
+         + '<td class="cell-type">' + mark(esc(r.Warehouse_Type), q) + '</td><td class="cell-type">' + mark(esc(r.Connector_Type), q) + '</td></tr>';
+  }).join('');
+  finish(html, rows.length + ' difference' + (rows.length !== 1 ? 's' : ''));
+}
+
+function finish(html, count) {
+  document.getElementById('dd-tbody').innerHTML = html;
+  document.getElementById('empty-state').style.display = html ? 'none' : 'block';
+  document.getElementById('result-count').textContent = html ? count : 'No results';
+}
+
+function buildSummary() {
+  var order = ['Table only in warehouse', 'Column only in warehouse', 'Table only in connector', 'Column only in connector', 'Type differs'];
+  var n = {};
+  DIFFS.forEach(function (r) { n[r.Difference] = (n[r.Difference] || 0) + 1; });
+  Object.keys(n).forEach(function (k) { if (order.indexOf(k) < 0) order.push(k); });
+  document.getElementById('diff-summary').innerHTML = order.filter(function (k) { return n[k]; }).map(function (k) {
+    return '<tr><td><a onclick="filterKind(\'' + k + '\')">' + esc(k) + '</a></td><td class="n">' + n[k] + '</td></tr>';
+  }).join('') + '<tr><td><a onclick="filterKind(\'\')">All differences</a></td><td class="n">' + DIFFS.length + '</td></tr>';
+}
+
+// ── Init: #tables, #table-<name>, #differences ────────────────────────────────
+function route() {
+  var h = location.hash.replace(/^#/, '');
+  if (h === 'differences') go('differences');
+  else if (h === 'tables') go('tables');
+  else if (h.indexOf('table-') === 0) {
+    document.getElementById('toc-tables').style.display = 'block';
+    document.querySelector('#tables-toggle .acc-caret').innerHTML = '&#9662;';
+    go('tables', h.slice(6));
+  } else go('intro');
+}
+window.addEventListener('hashchange', route);
+route();
+</script>
+
+</body>
+</html>

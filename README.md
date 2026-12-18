@@ -9,9 +9,10 @@ two after it merges, and `main` requires one approving review.
 
 | Path | Page | How to update it |
 |------|------|------------------|
-| `index.html` | Landing page, links to the four pages below | Edit the HTML |
+| `index.html` | Landing page, links to the pages below | Edit the HTML |
 | `api/` | API Reference | Edit `api/_source/`; a workflow renders the page. See [API Reference](#api-reference-api) |
 | `data-dictionary/` | Data Warehouse: tables, columns and the change log | See [Data Warehouse](#data-warehouse-data-dictionary) |
+| `connector/` | Cubby Connector: tables, columns and data warehouse differences | See [Cubby Connector](#cubby-connector-connector) |
 | `make-webhooks/` | Make.com Integration | Edit the HTML |
 | `storefront-css/` | Storefront CSS | Edit the HTML |
 
@@ -66,35 +67,44 @@ production:
 ## Data Warehouse (`data-dictionary/`)
 
 `data-dictionary/index.html` renders `data-dictionary/schema.csv`, which sits
-next to it in this repo. The CSV is exported from the "Cubby-partner-data -
-Schema" Google Sheet, which the `syncSchema()` Apps Script in the schema helper
-spreadsheet keeps current.
+next to it in this repo. The `publish-data-dictionary` script regenerates that
+CSV, and the two connector CSVs, from the live systems. There is no
+spreadsheet step.
 
 To publish a schema change:
 
-1. Run `syncSchema()` in the helper spreadsheet.
-2. Run the `publish-data-dictionary` script. It downloads the sheet with your
-   own Google login (one-time setup: `gcloud auth login --enable-gdrive-access`),
-   refuses to publish anything missing the `Table_Name`, `Column_Name`,
-   `Data_Type` and `Description` columns, and opens a pull request that
-   updates `schema.csv`, using your `gh` login. The PR description lists the
-   tables added or removed. If an earlier run's PR is still open, it updates
-   that PR instead. It does nothing if the CSV hasn't changed; `--dry-run`
-   shows what it would do.
-3. Get the PR approved and merge it: `main` requires one approving review.
+1. Run `publish-data-dictionary`. It reads table and column names, types and
+   descriptions straight from BigQuery's own schema tables, using your
+   `gcloud` login, and builds the [connector files](#cubby-connector-connector)
+   in the same run. It refuses to publish a file with missing columns, and
+   opens a pull request with your `gh` login. The PR description lists tables
+   and columns added or removed, type changes and how many descriptions
+   changed. If an earlier run's PR is still open, it updates that PR instead.
+   It does nothing if nothing changed.
+2. Get the PR approved and merge it: `main` requires one approving review.
    The page updates a minute or two after the merge.
 
-To ship a schema update and its change log entry in one PR, push the change
-log branch first, then run `publish-data-dictionary --branch <that branch>`.
-It commits `schema.csv` to that branch instead of opening its own PR. Run
-`git pull` on the branch before pushing anything else to it.
+Options:
 
-If gcloud stops downloading the sheet (HTTP 401), sign in again with
-`gcloud auth login --enable-gdrive-access`. A plain `gcloud auth login`
-replaces that login with one that can't read Drive.
+- `--dry-run --out <folder>` builds the files and shows the diff without
+  touching GitHub.
+- `--warehouse-only` updates only `data-dictionary/schema.csv`, for when you
+  can't reach the connector database.
+- `--branch <branch>` commits to an existing branch instead of opening its
+  own PR. To ship a schema update and its change log entry in one PR, push
+  the change log branch first, then run
+  `publish-data-dictionary --branch <that branch>`. Run `git pull` on the
+  branch before pushing anything else to it.
+
+**Before publishing, read the PR description's "Types changed" line.** A
+changed type on an existing column breaks customers' queries and needs a
+change log entry.
+
+If `bq` or `gcloud` reports an expired login, run `gcloud auth login` and
+`gcloud auth application-default login`.
 
 The page's CSV parser reads one line per row, so cells must not contain line
-breaks.
+breaks. The script removes them.
 
 ### Change log
 
@@ -104,3 +114,28 @@ change, add a `<section class="cl-entry" id="cl-YYYY-MM-DD">` above the newest
 entry and a matching link at the top of the "Jump to" list; the HTML comment at
 the top of the panel has the details. Links to `#changelog` or `#cl-YYYY-MM-DD`
 open the page on that view and date.
+
+## Cubby Connector (`connector/`)
+
+`connector/index.html` renders two CSVs that sit next to it, both written by
+`publish-data-dictionary`:
+
+- `connector/schema.csv` — every table and column the connector can query,
+  with types from the connector database and descriptions and notes from the
+  connector's own schema notes in the `cubby` repo (the same text the
+  connector gives the AI assistant). Where a column has no connector
+  description, the page shows the data warehouse description for the same
+  table and column, marked **Warehouse**.
+- `connector/differences.csv` — tables and columns that exist only in the
+  warehouse or only in the connector, and columns whose types differ. The
+  page's **Data warehouse differences** view lists them with a count per kind.
+
+The script needs `cloud-sql-proxy` and `psql` (`brew install cloud-sql-proxy
+libpq`) and read access to the connector database. It starts the proxy if it
+isn't already running and stops it afterwards. It also lists connector notes
+that name a table or column that no longer exists, so they can be fixed in
+`cubby`.
+
+Differences in meaning that the generated list can't show go in the
+"Other differences" comment in the `#diff-intro` panel of
+`connector/index.html`.
