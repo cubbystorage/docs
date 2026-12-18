@@ -115,6 +115,14 @@ entry and a matching link at the top of the "Jump to" list; the HTML comment at
 the top of the panel has the details. Links to `#changelog` or `#cl-YYYY-MM-DD`
 open the page on that view and date.
 
+`publish-data-dictionary` drafts the entry for you: new tables and columns,
+type changes and removals, dated the day it runs. It lists description changes
+in a `REVIEW BEFORE MERGING` comment inside the entry, because only a person can
+tell which ones change what a column means. Summarize those as a "Description
+changes" list and delete the comment before the PR is approved. Use
+`--no-changelog` to skip the draft. It never drafts over an entry the branch
+already adds.
+
 ## Cubby Connector (`connector/`)
 
 `connector/index.html` renders two CSVs that sit next to it, both written by
