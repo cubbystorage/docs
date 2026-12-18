@@ -1927,7 +1927,7 @@ Example via curl:</p>
 </tr>
 <tr>
 <td>Payment Methods</td>
-<td><code>search</code>, <code>create</code></td>
+<td><code>search</code>, <code>create</code>, <code>delete</code></td>
 </tr>
 <tr>
 <td>Payments</td>
@@ -2257,6 +2257,8 @@ start to be rejected will be announced here first.</li>
 <h1 id="changelog">Changelog</h1>
 <h2 id="december-2026">December 2026</h2>
 <ul>
+<li><strong>Make Payment: online payment restrictions</strong> — <code>POST /v1/leases/make-payment</code> now enforces the two restrictions the tenant portal already enforces. A payment is rejected with a <code>400</code>, and nothing is charged, when staff have blocked the customer from paying online with the <code>methodType</code> of the saved payment method or of <code>payment</code> (error <code>Online payments with this payment method are blocked for this customer. Staff can still take the payment.</code>), or when the lease is in an active lien or auction and its lease configuration restricts tenant payments from the lien or auction stage (error <code>Online payments are unavailable due to an active lien or auction process. Please contact the facility for assistance.</code>). Payments that neither restriction covers are unchanged. See <a href="#make-payment">Make Payment</a>.</li>
+<li><strong>Payments: pay with a card not stored in Cubby, and delete saved payment methods</strong> — <code>POST /v1/leases/make-payment</code> accepts a <code>payment</code> object in place of <code>paymentMethodId</code>: a card or bank account tokenized for this payment only, with the same fields as <code>payment</code> on <a href="#checkout">Checkout</a> apart from <code>amount</code>. Cubby charges it once, does not store it as a payment method, and charges no credit-card processing fee on it. New endpoint <code>POST /v1/payment-methods/delete</code> removes a customer's saved payment method from Cubby, including their only one. See <a href="#make-payment">Make Payment</a> and <a href="#delete-payment-method">Delete Payment Method</a>.</li>
 <li><strong>Products Search: fractional <code>quantity</code></strong> — Products can now be stocked in fractions, such as 2.75 gallons. For such a product, <code>quantity</code> on <code>POST /v1/products/search</code> has up to two decimals, such as <code>2.75</code>. Whole stock is still returned as a whole number, such as <code>3</code>. Merchandise sold through the API is still bought in whole units. See <a href="#products-search">Products Search</a>.</li>
 <li><strong>Products Search: <code>channelAvailability</code></strong> — Product objects returned by <code>POST /v1/products/search</code> now carry <code>channelAvailability</code>, the channels the operator sells the product through: <code>ALL</code> for every channel, including your website, or <code>CUBBY_ONLY</code> for sales through Cubby only. Every assigned product is still returned, whatever its channel availability, and Get Move-In Charges and Checkout accept a <code>CUBBY_ONLY</code> product like any other, so filtering is up to you. It is <code>null</code> when the organization does not use channel availability. If your client parses product objects strictly, add the new property. See <a href="#products-search">Products Search</a>.</li>
 <li><strong>Rent changes: schedule on any billing date up to 12 months ahead, and edit scheduled rent changes</strong> — <code>POST /v1/leases/change-rents</code> accepts any of the lease's billing dates as <code>rentChangeDate</code>, from the default date up to 12 months from today, and no date after a scheduled move-out. <code>POST /v1/leases/get-rent-change-schedules</code> returns a new <code>rentChangeDates</code> list of those dates. The new endpoint <code>POST /v1/leases/update-rent-changes</code> changes the amount and date of a scheduled rent change; after a notice was sent, Cubby emails a replacement notice at the next send, and a higher amount needs full notice. See <a href="#leases-get-rent-change-schedules">Leases Get Rent Change Schedules</a>, <a href="#leases-change-rents">Leases Change Rents</a> and <a href="#leases-update-rent-changes">Leases Update Rent Changes</a>.</li>
@@ -6101,13 +6103,41 @@ the file straight away, and keep the file, not the link.</li>
   }
 }
 </code></pre>
-<p>Makes a payment for a lease using a saved payment method.  If the amount paid is more than the amount due, the overpayment will be transferred to the prepaid balance of the lease.</p>
-<p>When the payment method is a credit card and the facility has credit-card processing fees configured in its payment settings, the fee is deducted from <code>amount</code> — the card is charged exactly <code>amount</code>, and the remainder is applied to the lease. To fully settle a balance in this case, charge the fee-inclusive <code>total</code> returned by <a href="#preview-charges">Preview Charges</a> for the same <code>paymentMethodId</code>. Facilities without credit-card fees configured are unaffected.</p>
+<blockquote>
+<p>Request Body — leases/make-payment (card not stored)</p>
+</blockquote>
+<pre class="highlight tab tab-json"><code>{
+  <span class="hljs-attr">&quot;leaseId&quot;</span>: <span class="hljs-string">&quot;lease_V4w64pjUwVK&quot;</span>,
+  <span class="hljs-attr">&quot;payment&quot;</span>: {
+    <span class="hljs-attr">&quot;methodType&quot;</span>: <span class="hljs-string">&quot;CREDIT_CARD&quot;</span>,
+    <span class="hljs-attr">&quot;token&quot;</span>: <span class="hljs-string">&quot;pm_1QaZ2bCdEfGhIjKl&quot;</span>,
+    <span class="hljs-attr">&quot;cardBrand&quot;</span>: <span class="hljs-string">&quot;VISA&quot;</span>,
+    <span class="hljs-attr">&quot;cardExpiration&quot;</span>: <span class="hljs-string">&quot;12/28&quot;</span>,
+    <span class="hljs-attr">&quot;cardLastFour&quot;</span>: <span class="hljs-string">&quot;4242&quot;</span>,
+    <span class="hljs-attr">&quot;cardHolder&quot;</span>: <span class="hljs-string">&quot;Jane Doe&quot;</span>,
+    <span class="hljs-attr">&quot;address&quot;</span>: {
+      <span class="hljs-attr">&quot;address&quot;</span>: <span class="hljs-string">&quot;2055 Earnest Mountain&quot;</span>,
+      <span class="hljs-attr">&quot;city&quot;</span>: <span class="hljs-string">&quot;Johnston&quot;</span>,
+      <span class="hljs-attr">&quot;state&quot;</span>: <span class="hljs-string">&quot;Minnesota&quot;</span>,
+      <span class="hljs-attr">&quot;country&quot;</span>: <span class="hljs-string">&quot;USA&quot;</span>,
+      <span class="hljs-attr">&quot;zip&quot;</span>: <span class="hljs-string">&quot;15219&quot;</span>
+    }
+  },
+  <span class="hljs-attr">&quot;amount&quot;</span>: <span class="hljs-number">1500</span>
+}
+</code></pre>
+<p>Makes a payment for a lease, using either a saved payment method or a card or bank account tokenized for this payment only. If the amount paid is more than the amount due, the overpayment will be transferred to the prepaid balance of the lease.</p>
+<p>When a saved payment method is a credit card and the facility has credit-card processing fees configured in its payment settings, the fee is deducted from <code>amount</code> — the card is charged exactly <code>amount</code>, and the remainder is applied to the lease. To fully settle a balance in this case, charge the fee-inclusive <code>total</code> returned by <a href="#preview-charges">Preview Charges</a> for the same <code>paymentMethodId</code>. Facilities without credit-card fees configured are unaffected.</p>
 <h3 id="required-properties-44">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to make a payment for</li>
-<li><code>paymentMethodId</code> - the ID of the payment method to use</li>
-<li><code>amount</code> - the amount in cents to charge the payment method. For credit cards at facilities with processing fees configured, the fee is included in (deducted from) this amount.</li>
+<li>exactly one of:
+<ul>
+<li><code>paymentMethodId</code> - the ID of a saved payment method to use</li>
+<li><code>payment</code> - a card or bank account to charge once without storing it as a payment method. It takes the same properties as <code>payment</code> on <a href="#checkout">Checkout</a>, apart from <code>amount</code>: <code>methodType</code>, <code>token</code>, <code>address</code>, and the card, ACH or ACSS details <code>methodType</code> requires. See <a href="#paying-with-a-card-not-stored-in-cubby">Paying with a card not stored in Cubby</a></li>
+</ul>
+</li>
+<li><code>amount</code> - the amount in cents to charge the payment method. For saved credit cards at facilities with processing fees configured, the fee is included in (deducted from) this amount.</li>
 </ul>
 <h3 id="optional-properties-28">Optional Properties</h3>
 <ul>
@@ -6125,6 +6155,10 @@ the file straight away, and keep the file, not the link.</li>
 <li><code>reason</code> - a short status label, always populated: <code>Approved</code> on success, otherwise the decline reason (<code>Insufficient funds</code>) or a fallback such as <code>Declined</code> or <code>Pending</code>. A non-<code>null</code> <code>reason</code> does not mean the payment failed — read <code>status</code></li>
 <li><code>explanation</code> - a fuller description of <code>reason</code> where there is one, <code>null</code> otherwise, including on success</li>
 </ul>
+<h3 id="paying-with-a-card-not-stored-in-cubby">Paying with a card not stored in Cubby</h3>
+<p>A payment made with <code>payment</code> is charged once and is not stored as a payment method in Cubby: it does not appear in <a href="#payment-methods-search">Payment Methods Search</a>, and it cannot be used for AutoPay or charged again. To save a card, or to enroll it in AutoPay, use <a href="#create-payment-method">Create Payment Method</a> and pay with its <code>paymentMethodId</code>.</p>
+<p>Outside Cubby, the card is handled as follows. On a Stripe facility, the payment is made under the customer's record in Stripe, but Cubby does not ask Stripe to save the card for later charges; a bank debit (<code>ACH</code>, <code>ACSS</code>) is authorized for this payment only. On a Payabli facility, the Basis Theory token you created stays in Basis Theory until it is deleted.</p>
+<p>Cubby charges exactly <code>amount</code> and applies all of it to the lease. No credit-card processing fee is charged, whatever the card's funding and the facility's payment settings. Show the customer the <code>total</code> from <a href="#preview-charges">Preview Charges</a> without a <code>paymentMethodId</code>, and do not add a surcharge of your own.</p>
 <h3 id="a-declined-payment-is-still-a-200">A declined payment is still a 200</h3>
 <p>A decline is a completed request, not a failed one: the response is a <code>200</code> carrying a <code>payment</code> object like
 any other. Read <code>status</code>, not the HTTP code — <code>SUCCEEDED</code> means the money moved, <code>DECLINED</code> or <code>FAILED</code> means
@@ -6134,11 +6168,20 @@ known. Cubby may already have applied the payment to the lease, so do not retry 
 customer twice — and do not show it as a decline. Re-check with <a href="#payments-search">Payments Search</a> until it
 resolves.</p>
 <p>A non-<code>2xx</code> response is different again: the request itself was rejected and no payment was attempted. An
-unknown <code>leaseId</code> or <code>paymentMethodId</code>, a payment method belonging to a different customer, and a
-non-positive <code>amount</code> are all rejected this way. So is an <code>amount</code> under one unit of the facility currency
-(<code>100</code> cents): Cubby refuses it with a <code>400</code> and error code <code>8104</code> before the processor sees it. Nothing is
+unknown <code>leaseId</code> or <code>paymentMethodId</code>, a payment method belonging to a different customer, a request
+with both or neither of <code>paymentMethodId</code> and <code>payment</code>, a <code>payment.methodType</code> the facility does not
+accept, and a non-positive <code>amount</code> are all rejected this way. So is an <code>amount</code> under one unit of the facility
+currency (<code>100</code> cents): Cubby refuses it with a <code>400</code> and error code <code>8104</code> before the processor sees it. Nothing is
 charged. An <code>amount</code> of exactly <code>100</code> is accepted. The balance stays on the lease, and AutoPay skips a bill whose
 balance is under the minimum.</p>
+<p>Two restrictions that also apply in the tenant portal reject a payment with a <code>400</code> before anything is charged,
+whether it uses <code>paymentMethodId</code> or <code>payment</code>. Staff can still take the payment in Cubby.</p>
+<ul>
+<li>The customer is blocked from paying online with the <code>methodType</code> of the saved payment method or of <code>payment</code>. The
+error is <code>Online payments with this payment method are blocked for this customer. Staff can still take the payment.</code></li>
+<li>The lease is in an active lien or auction, and its lease configuration restricts tenant payments after the lien or
+auction stage starts. The error is <code>Online payments are unavailable due to an active lien or auction process. Please contact the facility for assistance.</code></li>
+</ul>
 <h3 id="add-charge">Add Charge</h3>
 <p><code>POST /v1/leases/add-charge</code></p>
 <blockquote>
@@ -6546,6 +6589,7 @@ requirement, so the tenant can manage AutoPay again.</p>
 <li><a href="#payment-methods-search">Payment Methods Search</a></li>
 <li><a href="#generating-a-payment-token">Generating a Payment Token</a></li>
 <li><a href="#create-payment-method">Create Payment Method</a></li>
+<li><a href="#delete-payment-method">Delete Payment Method</a></li>
 </ul>
 <h3 id="payment-methods-search">Payment Methods Search</h3>
 <p><code>POST /v1/payment-methods/search</code></p>
@@ -6599,7 +6643,7 @@ facility running on the same provider; <a href="#make-payment">Make Payment</a> 
 <p>Before creating a payment method in Cubby, you must first generate a single-use token through
 your organization's payment gateway. The token is then passed to the
 <a href="#create-payment-method">Create Payment Method</a> endpoint below as the <code>token</code> property, or to
-<a href="#checkout">Checkout</a> as <code>payment.token</code>.</p>
+<a href="#checkout">Checkout</a> and <a href="#make-payment">Make Payment</a> as <code>payment.token</code>.</p>
 <p>Cubby supports two payment gateways — <strong>Stripe</strong> and <strong>Payabli</strong> — configured per facility. A
 given facility uses exactly one of them. To determine which gateway a facility uses, call the
 <a href="#facilities-search">Facilities Search</a> endpoint and read the <code>paymentServiceProvider</code> field
@@ -6760,7 +6804,8 @@ Stripe-backed facility, and a request for it is rejected with a 400 error.</p>
 <h4 id="send-the-token-to-cubby">Send the token to Cubby</h4>
 <p>Use the token produced by your gateway — Stripe's <code>paymentMethod.id</code> or Basis Theory's <code>token.id</code>
 — as the <code>token</code> value in the <a href="#create-payment-method">Create Payment Method</a> endpoint below, or
-as <code>payment.token</code> when paying move-in charges through <a href="#checkout">Checkout</a>.</p>
+as <code>payment.token</code> when paying move-in charges through <a href="#checkout">Checkout</a> or paying with a card not
+stored in Cubby through <a href="#make-payment">Make Payment</a>.</p>
 <h3 id="create-payment-method">Create Payment Method</h3>
 <p><code>POST /v1/payment-methods/create</code></p>
 <blockquote>
@@ -6867,6 +6912,30 @@ the bank sees when the card is saved, a $0 authorization, then shows the facilit
 The facility must belong to the customer's organization. A card saved without <code>facilityId</code> can still be charged
 at any of the customer's facilities. Bank accounts (<code>ACH</code>, <code>ACSS</code>) are not affected by this property.</li>
 </ul>
+<h3 id="delete-payment-method">Delete Payment Method</h3>
+<p><code>POST /v1/payment-methods/delete</code></p>
+<blockquote>
+<p>Request Body — payment-methods/delete</p>
+</blockquote>
+<pre class="highlight tab tab-json"><code>{
+  <span class="hljs-attr">&quot;paymentMethodId&quot;</span>: <span class="hljs-string">&quot;pm_V4w64pjUwVK&quot;</span>
+}
+</code></pre>
+<blockquote>
+<p>Response Body — payment-methods/delete</p>
+</blockquote>
+<pre class="highlight tab tab-json"><code>{
+  <span class="hljs-attr">&quot;status&quot;</span>: <span class="hljs-number">200</span>
+}
+</code></pre>
+<p>Removes a saved payment method from its customer in Cubby, including the customer's only one. Leases that paid with it through AutoPay are taken off AutoPay. The card stays with the payment provider: on a Stripe facility it remains attached to the customer in Stripe.</p>
+<p>A lease whose AutoPay is required by the facility keeps its payment method: deleting it is rejected with a <code>400</code>
+and the error <code>Set another card for AutoPay first</code>. Enroll the lease with another payment method through
+<a href="#enable-autopay">Enable AutoPay</a> first.</p>
+<h3 id="required-properties-55">Required Properties</h3>
+<ul>
+<li><code>paymentMethodId</code> - the ID of the payment method to delete</li>
+</ul>
 <h2 id="products">Products</h2>
 <ul>
 <li><a href="#products-search">Products Search</a></li>
@@ -6929,7 +6998,7 @@ website. <code>CUBBY_ONLY</code> means the operator sells it through Cubby only,
 Products Search returns every product either way, and Get Move-In Charges and Checkout do not check it:
 filtering is the integrator's decision. It is <code>null</code> when the organization does not use channel
 availability.</p>
-<h3 id="required-properties-55">Required Properties</h3>
+<h3 id="required-properties-56">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - limits results to the products sold at a particular facility. Omitting it, or naming a facility the key cannot access, is rejected with a <code>403</code>.</li>
 </ul>
@@ -7136,7 +7205,7 @@ availability.</p>
 }
 </code></pre>
 <p>Loads all Account Receivable activity for ledger linked to a <code>lease</code>.</p>
-<h3 id="required-properties-56">Required Properties</h3>
+<h3 id="required-properties-57">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending neither, or both, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to retrieve the ledger for</li>
@@ -7222,7 +7291,7 @@ tax, can still be waived, in cents. <code>0</code> for a charge that cannot be w
 }
 </code></pre>
 <p>Sets the private policy number and expiration date of a lease, replacing any already set.</p>
-<h3 id="required-properties-57">Required Properties</h3>
+<h3 id="required-properties-58">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to set the private policy info for</li>
 <li><code>policyNumber</code> - the policy number for the private coverage policy</li>
@@ -7263,7 +7332,7 @@ Content-Disposition: attachment; filename=&quot;private_policy.pdf&quot;
 </blockquote>
 <p>The private policy document as a binary stream, with the file's own <code>Content-Type</code>, such as <code>application/pdf</code> or
 <code>image/png</code>.</p>
-<h3 id="required-properties-58">Required Properties</h3>
+<h3 id="required-properties-59">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose private policy document to download</li>
 </ul>
@@ -7282,7 +7351,7 @@ Content-Disposition: attachment; filename=&quot;private_policy.pdf&quot;
 }
 </code></pre>
 <p>Approves the lease's private policy document, as approving it in Cubby does. The lease's coverage is unchanged.</p>
-<h3 id="required-properties-59">Required Properties</h3>
+<h3 id="required-properties-60">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose private policy document to approve</li>
 </ul>
@@ -7302,7 +7371,7 @@ Content-Disposition: attachment; filename=&quot;private_policy.pdf&quot;
 </code></pre>
 <p>Rejects the lease's private policy document, as rejecting it in Cubby does. The document, policy number and
 expiration date stay on the lease, and its coverage is unchanged.</p>
-<h3 id="required-properties-60">Required Properties</h3>
+<h3 id="required-properties-61">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose private policy document to reject</li>
 </ul>
@@ -7368,7 +7437,7 @@ across all of the facility's pricing groups.</p>
 <p>Each coverage level belongs to a coverage program, identified by <code>coverageProgramId</code>. Request the
 <code>coverageProgram</code> expansion to also receive the program object(s) — returned as the <code>coveragePrograms</code>
 array — which carry the program-wide <code>coverageOptions</code>.</p>
-<h3 id="required-properties-61">Required Properties</h3>
+<h3 id="required-properties-62">Required Properties</h3>
 <p>One of the following must be provided. Sending neither is rejected with a <code>403</code>. When both are sent, <code>pricingGroupId</code>
 is used.</p>
 <ul>
@@ -7450,7 +7519,7 @@ Join each level to its program via <code>coverageProgramId</code>. Each program 
   }
 }
 </code></pre>
-<h3 id="required-properties-62">Required Properties</h3>
+<h3 id="required-properties-63">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending neither, or both, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>facilityId</code> - limits results to policies in a particular facility</li>
@@ -7550,7 +7619,7 @@ with the unused portion credited to the account.</p>
 </code></pre>
 <p>Cancels the lease's scheduled coverage change, shown as <code>coverageChange</code> in <a href="#leases-search">Leases Search</a>. The lease
 keeps its current coverage.</p>
-<h3 id="required-properties-63">Required Properties</h3>
+<h3 id="required-properties-64">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose scheduled coverage change to cancel</li>
 </ul>
@@ -7605,7 +7674,7 @@ keeps its current coverage.</p>
 <p><code>paymentId</code> is the same identifier that <a href="#checkout">Checkout</a> returns as <code>paymentTransactionId</code> and that
 <a href="#make-payment">Make Payment</a> returns as <code>paymentId</code>, so a payment taken through either of those endpoints can
 be looked up here.</p>
-<h3 id="required-properties-64">Required Properties</h3>
+<h3 id="required-properties-65">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending none, or more than one, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>facilityId</code> - limits results to payments taken at a particular facility</li>
@@ -7684,7 +7753,7 @@ If the provider refuses the refund, or the call to it fails, nothing is refunded
 error code <code>8103</code>. You can retry it.</p>
 <p>If the payment has already been refunded, or a refund of it is already waiting for approval, the request is rejected
 with error code <code>8102</code>. A retry of a request that timed out is therefore safe.</p>
-<h3 id="required-properties-65">Required Properties</h3>
+<h3 id="required-properties-66">Required Properties</h3>
 <ul>
 <li><code>paymentId</code> - the ID of the payment, from <a href="#payments-search">Payments Search</a></li>
 <li><code>amount</code> - the amount to refund, in cents. It cannot exceed the payment's <code>amount</code></li>
@@ -7799,7 +7868,7 @@ which can't be refunded in Cubby, or the payment's facility is disabled</li>
 }
 </code></pre>
 <p>Search for auctions by facility or auction ID</p>
-<h3 id="required-properties-66">Required Properties</h3>
+<h3 id="required-properties-67">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending neither, or both, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>facilityId</code> - limits results to auctions in a particular facility</li>
@@ -7874,7 +7943,7 @@ to another auction. Omitted when there is none</li>
 }
 </code></pre>
 <p>Creates a new auction for a facility</p>
-<h3 id="required-properties-67">Required Properties</h3>
+<h3 id="required-properties-68">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - the ID of the facility to create the auction for</li>
 <li><code>auctionTime</code> - the date and time of the auction</li>
@@ -7893,7 +7962,7 @@ to another auction. Omitted when there is none</li>
 }
 </code></pre>
 <p>Starts the lien process for a lease, which may include sending lien notices to the tenant and alternative contacts</p>
-<h3 id="required-properties-68">Required Properties</h3>
+<h3 id="required-properties-69">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to start the lien process for</li>
 <li><code>auctionId</code> - the ID of the auction to include the lease in</li>
@@ -8004,7 +8073,7 @@ charged. The response carries the <code>balance</code> the bidder owes.</p>
 <code>PAYMENT_RECEIVED</code>. When the balance is zero, the auctioned lease moves to <code>PAYMENT_RECEIVED</code> straight away.</p>
 <p>The auction must have taken place. A request made before the day of the auction is rejected with a <code>400</code>, as is one
 for a lease that is not in the lien process, whose lien process was cancelled, or whose auction was already settled.</p>
-<h3 id="required-properties-69">Required Properties</h3>
+<h3 id="required-properties-70">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the auctioned lease</li>
 <li><code>outcome</code> - <code>SOLD</code> or <code>UNSOLD</code></li>
@@ -8099,7 +8168,7 @@ it is refunded again from the Cubby app. A
 refund the payment provider declines at once returns a <code>400</code> and leaves the auction in <code>PAYMENT_RECEIVED</code>.</p>
 <p>While a refund of the bid or the deposit made outside this endpoint is pending, a call is rejected with a <code>400</code>,
 whether it asks to refund or to retain.</p>
-<h3 id="required-properties-70">Required Properties</h3>
+<h3 id="required-properties-71">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the auctioned lease</li>
 <li><code>depositAction</code> - what to do with the cleaning deposit: <code>REFUND</code> or <code>RETAIN</code>. Required when a deposit was charged, and
@@ -8167,7 +8236,7 @@ started. The exception is <code>pauseOverlock</code>, which lifts an overlock or
 </code></pre>
 <p>Returns the active delinquency exemptions for a lease, a customer, or a facility. Only active exemptions are
 returned. An exemption that has ended or has been removed is not returned.</p>
-<h3 id="required-properties-71">Required Properties</h3>
+<h3 id="required-properties-72">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending none, or more than one, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>leaseId</code> - returns the active exemption of a specific lease, or an empty list if the lease has none</li>
@@ -8226,7 +8295,7 @@ created by your API key's user.</p>
 <p>A lease can hold only one active exemption. A create for a lease that already has one is rejected with a <code>400</code> and
 does not replace it. To change an exemption, use
 <a href="#delinquency-exemptions-update">Delinquency Exemptions Update</a>, which reads back the note as well.</p>
-<h3 id="required-properties-72">Required Properties</h3>
+<h3 id="required-properties-73">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to exempt</li>
 <li><code>reason</code> - one of <code>BANKRUPTCY</code>, <code>DECEASED</code>, <code>MILITARY_SERVICE</code>, <code>PAYMENT_ARRANGEMENT</code>, or <code>OTHER</code></li>
@@ -8276,7 +8345,7 @@ already has; turning it off re-applies both immediately if the lease is still ov
 the next daily run. Changing <code>endDate</code> to a later date extends the exemption; there is no limit on how far.</p>
 <p>A file attached to the exemption's note from the dashboard is left untouched, and cannot be added or removed
 through this API. Clearing a note that carries one is rejected with a <code>400</code>.</p>
-<h3 id="required-properties-73">Required Properties</h3>
+<h3 id="required-properties-74">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose exemption to change. A lease with no active exemption is rejected with a
 <code>400</code></li>
@@ -8311,7 +8380,7 @@ delinquency flow. For example, use this when a tenant re-enrolls in AutoPay befo
 is no longer returned by <a href="#delinquency-exemptions-search">Delinquency Exemptions Search</a>. If the exemption paused
 overlock, the lease is checked at once and is overlocked or locked out of the gate again if it is still overdue.
 Other automated actions resume from the next daily run.</p>
-<h3 id="required-properties-74">Required Properties</h3>
+<h3 id="required-properties-75">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose exemption to cancel. A lease with no active exemption is rejected with a
 <code>400</code></li>
@@ -8354,7 +8423,7 @@ Other automated actions resume from the next daily run.</p>
 }
 </code></pre>
 <p>Search for notes related to leases, customers, leads, units, or pricing groups.</p>
-<h3 id="required-properties-75">Required Properties</h3>
+<h3 id="required-properties-76">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending none, or more than one, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>leaseId</code> - limits results to notes for a specific lease</li>
@@ -8388,7 +8457,7 @@ Other automated actions resume from the next daily run.</p>
 }
 </code></pre>
 <p>Creates a new note related to a lease, customer, lead, unit, or pricing group.</p>
-<h3 id="required-properties-76">Required Properties</h3>
+<h3 id="required-properties-77">Required Properties</h3>
 <ul>
 <li><code>text</code> - the text of the note</li>
 <li>the record to attach the note to, as exactly one of the following. Sending none, or more than one, is rejected with
@@ -8464,7 +8533,7 @@ a <code>403</code>.
 </code></pre>
 <p>Search for tasks by ID, facility, organization, unit, or customer, optionally narrowed by status, due date, or
 when the task last changed</p>
-<h3 id="required-properties-77">Required Properties</h3>
+<h3 id="required-properties-78">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending none, or more than one, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>taskId</code> - returns the single task with this ID</li>
@@ -8509,7 +8578,7 @@ endpoint are <code>facility</code>, <code>unit</code>, and <code>tenant</code></
 </code></pre>
 <p>Creates a new task at the specified facility and returns its <code>taskId</code>, for use with
 <a href="#tasks-update">Tasks Update</a> or the <code>taskId</code> scope on <a href="#tasks-search">Tasks Search</a></p>
-<h3 id="required-properties-78">Required Properties</h3>
+<h3 id="required-properties-79">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - the ID of the facility to create the task in</li>
 <li><code>title</code> - the title of the task</li>
@@ -8549,7 +8618,7 @@ sent as <code>null</code> is cleared. Sending a whole open task back unchanged i
 be cleared — an explicit <code>null</code> for either is ignored — and <code>dueDate</code> cannot be cleared on a task that repeats.</p>
 <p>A task stays at the facility it was created in. Its assignees, attachments, team assignments and repeat settings
 are managed in the Cubby app and are preserved by this endpoint.</p>
-<h3 id="required-properties-79">Required Properties</h3>
+<h3 id="required-properties-80">Required Properties</h3>
 <ul>
 <li><code>taskId</code> - the ID of the task to update</li>
 </ul>
@@ -8724,7 +8793,7 @@ completion can return a task the client never created.</p>
 }
 </code></pre>
 <p>Generates a cash basis general ledger report for a facility over a specified time period.</p>
-<h3 id="required-properties-80">Required Properties</h3>
+<h3 id="required-properties-81">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - the ID of the facility to generate the report for</li>
 <li><code>startDate</code> - the start date for the report in <code>YYYY-MM-DD</code> format</li>
@@ -9051,7 +9120,7 @@ completion can return a task the client never created.</p>
 }
 </code></pre>
 <p>Generates an accrual basis general ledger report for a facility over a specified time period.</p>
-<h3 id="required-properties-81">Required Properties</h3>
+<h3 id="required-properties-82">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - the ID of the facility to generate the report for</li>
 <li><code>startDate</code> - the start date for the report in <code>YYYY-MM-DD</code> format</li>
@@ -9265,7 +9334,7 @@ completion can return a task the client never created.</p>
 }
 </code></pre>
 <p>Generates an aged receivables report for one or more facilities.</p>
-<h3 id="required-properties-82">Required Properties</h3>
+<h3 id="required-properties-83">Required Properties</h3>
 <ul>
 <li><code>facilityIds</code> - an array of facility IDs to generate the report for</li>
 </ul>
@@ -9406,7 +9475,7 @@ only <code>outstandingAmount</code> and <code>range</code> (<code>RANGE_UNKNOWN<
 }
 </code></pre>
 <p>Generates a rent roll report for one or more facilities.</p>
-<h3 id="required-properties-83">Required Properties</h3>
+<h3 id="required-properties-84">Required Properties</h3>
 <ul>
 <li><code>facilityIds</code> - an array of facility IDs to generate the report for</li>
 <li><code>throughDate</code> - the date through which to calculate rent due in <code>YYYY-MM-DD</code> format</li>
@@ -9530,7 +9599,7 @@ lease's cycle; the two differ only for a lease on a different cycle than its fac
 }
 </code></pre>
 <p>Generates a merchant services disbursements report for one or more facilities over a specified time period. The report includes batch-level settlement summaries and individual transaction details from configured payment providers (Stripe, Payabli).</p>
-<h3 id="required-properties-84">Required Properties</h3>
+<h3 id="required-properties-85">Required Properties</h3>
 <ul>
 <li><code>facilityIds</code> - an array of facility IDs to generate the report for</li>
 <li><code>startDate</code> - the start date for the report in <code>YYYY-MM-DD</code> format</li>
@@ -9665,7 +9734,7 @@ Cubby, for example.</li>
 }
 </code></pre>
 <p>Search for storefront-visible facilities by facility or organization</p>
-<h3 id="required-properties-85">Required Properties</h3>
+<h3 id="required-properties-86">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending neither, or both, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>facilityId</code> - limits results to a specific facility</li>
@@ -9755,7 +9824,7 @@ from your own site, create a lead with <a href="#leads-create">Leads Create</a>.
 (<code>customerId</code> or a <code>customer</code> object), <code>source</code> set to <code>WAITLIST_FORM</code>, <code>pricingGroupId</code> and
 <code>targetMoveInDate</code>. The lead triggers the same new-lead notification as a storefront sign-up.
 <a href="#leads-search">Leads Search</a> reports its <code>origin</code> as <code>API</code>.</p>
-<h3 id="required-properties-86">Required Properties</h3>
+<h3 id="required-properties-87">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending neither, or both, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>pricingGroupId</code> - limits results to a specific pricing group</li>
@@ -9802,7 +9871,7 @@ allows overbooking). It is <code>false</code> exactly when <code>rentableUnits</
 }
 </code></pre>
 <p>Sends an SMS message to a customer</p>
-<h3 id="required-properties-87">Required Properties</h3>
+<h3 id="required-properties-88">Required Properties</h3>
 <ul>
 <li><code>customerId</code> - the ID of the customer to send the message to</li>
 <li><code>facilityId</code> - the ID of the facility to send the message from</li>
@@ -9872,7 +9941,7 @@ name. The links expire 7 days after the email is sent.</p>
   --form <span class="hljs-string">&#x27;attachments=@invoice.pdf&#x27;</span> \
   --form <span class="hljs-string">&#x27;attachments=@receipt.pdf&#x27;</span>
 </code></pre>
-<h3 id="required-properties-88">Required Properties</h3>
+<h3 id="required-properties-89">Required Properties</h3>
 <p>The following fields belong inside the JSON <code>request</code> part:</p>
 <ul>
 <li><code>customerId</code> - the ID of the customer to send the message to</li>
