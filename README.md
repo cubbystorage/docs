@@ -1,63 +1,75 @@
 # cubbystorage/docs
 
-Published static documentation site, served via GitHub Pages.
+The Cubby developer documentation site: <https://cubbystorage.github.io/docs/>.
 
-Most of this repository is rendered output. The API reference is the exception:
-its source is here and a workflow renders it.
+GitHub Pages serves the `main` branch as it is. A change is live a minute or
+two after it merges, and `main` requires one approving review.
 
-## Contents
+## Pages
 
-- `api/index.html` — the external API documentation. This page is **self-contained**
-  (CSS and JS are inlined), so it does not depend on the shared asset folders.
-- `api/_source/` — the sources and build of `api/index.html`.
-- `stylesheets/`, `javascripts/`, `images/`, `fonts/` — shared, fingerprinted
-  assets referenced by the other rendered pages.
-- `data-dictionary/`, `make-webhooks/`, `storefront-css/`, `index.html` — other
-  published pages/assets.
+| Path | Page | How to update it |
+|------|------|------------------|
+| `index.html` | Landing page, links to the four pages below | Edit the HTML |
+| `api/` | API Reference | Edit `api/_source/`; a workflow renders the page. See [API Reference](#api-reference-api) |
+| `data-dictionary/` | Data Warehouse: tables, columns and the change log | See [Data Warehouse](#data-warehouse-data-dictionary) |
+| `make-webhooks/` | Make.com Integration | Edit the HTML |
+| `storefront-css/` | Storefront CSS | Edit the HTML |
 
-## Updating the API docs (`api/index.html`)
+`stylesheets/`, `javascripts/`, `images/` and `fonts/` hold assets that the
+pages load. Each file name carries a hash that the pages link to, so do not
+rename the files.
 
-Never edit `api/index.html` by hand. Edit the sources in `api/_source/`:
+## API Reference (`api/`)
 
-- `external_api.md` — the whole reference, as published.
+Never edit `api/index.html` by hand: the workflow overwrites it. The page is
+built from `api/_source/`:
+
+- `external_api.md` — the whole reference.
 - `layout.ejs`, `highlight-monokai.css`, `logo.png` — the page template, the
   code colours and the logo.
+- `build`, `package.json`, `package-lock.json` — the build. It renders the
+  markdown with [Shins](https://github.com/Mermade/shins).
 
-Open a pull request with the change. The **Render API reference** workflow runs
-`api/_source/build` and commits the new `api/index.html` to the pull request
-branch. Wait for the workflow to finish before you merge, or the page stays as
-it was. Merging publishes it. Nobody needs Node.js or Shins on their own machine.
+To change the page:
+
+1. Open a pull request that changes the files in `api/_source/`.
+2. Wait for the **Render API reference** workflow. It runs `api/_source/build`
+   and commits the new `api/index.html` to the pull request branch. If you
+   merge before it finishes, the page stays as it was.
+3. Check the rendered diff:
+   - **Expected:** your content change, plus renumbered heading anchors after
+     an inserted heading (`optional-properties-29` → `-30`).
+   - **Not expected:** styling or script changes. They mean that the template,
+     the CSS or `package-lock.json` changed.
+4. Get the pull request approved and merge it.
+
+### Where the content comes from
 
 The reference is written in the
 [`cubbystorage/cubby`](https://github.com/cubbystorage/cubby) repo, in
 `doc/external-api/external_api.md`. The copy here holds only what is live in
-production, so it trails that file: a change comes over when its release
-reaches production, and a docs-only correction comes over on its own. Every
-change lands in `cubby` first: an edit made only here is lost at the next
-release.
+production:
 
-Check the rendered diff in the pull request:
+- A change comes over when its release reaches production.
+- A docs-only correction comes over on its own.
+- Every change is made in `cubby` first. An edit made only here is lost at
+  the next release.
 
-- **Expected:** your content change, plus renumbered heading anchors after an
-  inserted heading (`optional-properties-29` → `-30`).
-- **Not expected:** styling or script changes. They mean that the template,
-  the CSS or `package-lock.json` changed.
+### Rules for `api/_source/`
 
-`api/_source/` starts with an underscore so that GitHub Pages does not serve it.
-[Shins](https://github.com/Mermade/shins) is pinned in `package.json` and
-`package-lock.json`. It is no longer maintained, so `overrides` holds the
-dependency versions that had to be forced.
+- **Keep the underscore in the folder name.** GitHub Pages does not serve
+  folders that start with one.
+- **Keep `overrides` in `package.json`.** It forces a newer version of a Shins
+  dependency than Shins asks for.
 
-## Updating the data dictionary (`data-dictionary/`)
+## Data Warehouse (`data-dictionary/`)
 
 `data-dictionary/index.html` renders `data-dictionary/schema.csv`, which sits
 next to it in this repo. The CSV is exported from the "Cubby-partner-data -
 Schema" Google Sheet, which the `syncSchema()` Apps Script in the schema helper
 spreadsheet keeps current.
 
-The page used to fetch that sheet straight from Google. That stopped working
-when a Workspace sharing policy change blocked anonymous access to the sheet,
-so the CSV is now committed here instead. To publish a schema change:
+To publish a schema change:
 
 1. Run `syncSchema()` in the helper spreadsheet.
 2. Run the `publish-data-dictionary` script. It downloads the sheet with your
