@@ -1,0 +1,47 @@
+# Renders api/_source/external_api.md into api/index.html and commits the result
+# to the pull request branch, so nobody builds the page on their own machine.
+name: Render API reference
+
+on:
+  pull_request:
+    paths:
+      - 'api/_source/**'
+      - '.github/workflows/render-api-reference.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: render-api-reference-${{ github.head_ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    # A fork's pull request gets a read-only token, so the commit step would fail.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.head_ref }}
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: api/_source/package-lock.json
+
+      - name: Render
+        run: api/_source/build
+
+      - name: Commit the rendered page
+        run: |
+          if git diff --quiet -- api/index.html; then
+            echo "api/index.html is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add api/index.html
+          git commit -m "Render API reference"
+          git push
