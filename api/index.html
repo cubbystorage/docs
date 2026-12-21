@@ -2251,9 +2251,9 @@ amounts these endpoints check.</p>
 <ul>
 <li><strong>Customer addresses: country and state codes will be validated</strong> — The API will expect <code>country</code> as a two-letter
 ISO 3166-1 code, such as <code>US</code> or <code>CA</code>, and <code>state</code> as the code for a state or province of that country, such as
-<code>TX</code>. Common variants such as <code>USA</code> or <code>United States</code> will be converted to the code for you. Values that can't be
-recognized will be accepted with a warning for a notice period, and then rejected with a <code>400</code>. The date requests
-start to be rejected will be announced here first.</li>
+<code>TX</code> or <code>NSW</code>. Common variants such as <code>USA</code> or <code>United States</code> will be converted to the code for you. This change
+takes effect on January 4, 2027. From then on, a <code>country</code> or <code>state</code> that is not a recognized code, and can't be
+converted to one, will be rejected with a <code>400</code>.</li>
 </ul>
 <h1 id="changelog">Changelog</h1>
 <h2 id="december-2026">December 2026</h2>

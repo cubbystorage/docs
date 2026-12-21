@@ -349,9 +349,9 @@ Notable changes that are planned but not yet released. When a change ships, it m
 
 * **Customer addresses: country and state codes will be validated** — The API will expect `country` as a two-letter
   ISO 3166-1 code, such as `US` or `CA`, and `state` as the code for a state or province of that country, such as
-  `TX`. Common variants such as `USA` or `United States` will be converted to the code for you. Values that can't be
-  recognized will be accepted with a warning for a notice period, and then rejected with a `400`. The date requests
-  start to be rejected will be announced here first.
+  `TX` or `NSW`. Common variants such as `USA` or `United States` will be converted to the code for you. This change
+  takes effect on January 4, 2027. From then on, a `country` or `state` that is not a recognized code, and can't be
+  converted to one, will be rejected with a `400`.
 
 # Changelog
 
