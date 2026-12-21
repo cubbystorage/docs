@@ -211,7 +211,7 @@ The most comprehensive role, intended for integrations that need full operationa
 | Managers | `search` |
 | Notes | `search`, `create` |
 | Organizations | `search` |
-| Payment Methods | `search`, `create` |
+| Payment Methods | `search`, `create`, `delete` |
 | Payments | `search` |
 | Pricing Groups | `search`, `change-rates`, `update-discount-strategies`, `find-unit-for-tier` |
 | Products | `search` |
@@ -357,6 +357,8 @@ Notable changes that are planned but not yet released. When a change ships, it m
 
 ## December 2026
 
+* **Make Payment: online payment restrictions** — `POST /v1/leases/make-payment` now enforces the two restrictions the tenant portal already enforces. A payment is rejected with a `400`, and nothing is charged, when staff have blocked the customer from paying online with the `methodType` of the saved payment method or of `payment` (error `Online payments with this payment method are blocked for this customer. Staff can still take the payment.`), or when the lease is in an active lien or auction and its lease configuration restricts tenant payments from the lien or auction stage (error `Online payments are unavailable due to an active lien or auction process. Please contact the facility for assistance.`). Payments that neither restriction covers are unchanged. See [Make Payment](#make-payment).
+* **Payments: pay with a card not stored in Cubby, and delete saved payment methods** — `POST /v1/leases/make-payment` accepts a `payment` object in place of `paymentMethodId`: a card or bank account tokenized for this payment only, with the same fields as `payment` on [Checkout](#checkout) apart from `amount`. Cubby charges it once, does not store it as a payment method, and charges no credit-card processing fee on it. New endpoint `POST /v1/payment-methods/delete` removes a customer's saved payment method from Cubby, including their only one. See [Make Payment](#make-payment) and [Delete Payment Method](#delete-payment-method).
 * **Products Search: fractional `quantity`** — Products can now be stocked in fractions, such as 2.75 gallons. For such a product, `quantity` on `POST /v1/products/search` has up to two decimals, such as `2.75`. Whole stock is still returned as a whole number, such as `3`. Merchandise sold through the API is still bought in whole units. See [Products Search](#products-search).
 * **Products Search: `channelAvailability`** — Product objects returned by `POST /v1/products/search` now carry `channelAvailability`, the channels the operator sells the product through: `ALL` for every channel, including your website, or `CUBBY_ONLY` for sales through Cubby only. Every assigned product is still returned, whatever its channel availability, and Get Move-In Charges and Checkout accept a `CUBBY_ONLY` product like any other, so filtering is up to you. It is `null` when the organization does not use channel availability. If your client parses product objects strictly, add the new property. See [Products Search](#products-search).
 * **Rent changes: schedule on any billing date up to 12 months ahead, and edit scheduled rent changes** — `POST /v1/leases/change-rents` accepts any of the lease's billing dates as `rentChangeDate`, from the default date up to 12 months from today, and no date after a scheduled move-out. `POST /v1/leases/get-rent-change-schedules` returns a new `rentChangeDates` list of those dates. The new endpoint `POST /v1/leases/update-rent-changes` changes the amount and date of a scheduled rent change; after a notice was sent, Cubby emails a replacement notice at the next send, and a higher amount needs full notice. See [Leases Get Rent Change Schedules](#leases-get-rent-change-schedules), [Leases Change Rents](#leases-change-rents) and [Leases Update Rent Changes](#leases-update-rent-changes).
@@ -4172,14 +4174,40 @@ To follow a document:
 }
 ```
 
-Makes a payment for a lease using a saved payment method.  If the amount paid is more than the amount due, the overpayment will be transferred to the prepaid balance of the lease.
+> Request Body — leases/make-payment (card not stored)
 
-When the payment method is a credit card and the facility has credit-card processing fees configured in its payment settings, the fee is deducted from `amount` — the card is charged exactly `amount`, and the remainder is applied to the lease. To fully settle a balance in this case, charge the fee-inclusive `total` returned by [Preview Charges](#preview-charges) for the same `paymentMethodId`. Facilities without credit-card fees configured are unaffected.
+```json-doc
+{
+  "leaseId": "lease_V4w64pjUwVK",
+  "payment": {
+    "methodType": "CREDIT_CARD",
+    "token": "pm_1QaZ2bCdEfGhIjKl",
+    "cardBrand": "VISA",
+    "cardExpiration": "12/28",
+    "cardLastFour": "4242",
+    "cardHolder": "Jane Doe",
+    "address": {
+      "address": "2055 Earnest Mountain",
+      "city": "Johnston",
+      "state": "Minnesota",
+      "country": "USA",
+      "zip": "15219"
+    }
+  },
+  "amount": 1500
+}
+```
+
+Makes a payment for a lease, using either a saved payment method or a card or bank account tokenized for this payment only. If the amount paid is more than the amount due, the overpayment will be transferred to the prepaid balance of the lease.
+
+When a saved payment method is a credit card and the facility has credit-card processing fees configured in its payment settings, the fee is deducted from `amount` — the card is charged exactly `amount`, and the remainder is applied to the lease. To fully settle a balance in this case, charge the fee-inclusive `total` returned by [Preview Charges](#preview-charges) for the same `paymentMethodId`. Facilities without credit-card fees configured are unaffected.
 
 ### Required Properties
 * `leaseId` - the ID of the lease to make a payment for
-* `paymentMethodId` - the ID of the payment method to use
-* `amount` - the amount in cents to charge the payment method. For credit cards at facilities with processing fees configured, the fee is included in (deducted from) this amount.
+* exactly one of:
+  * `paymentMethodId` - the ID of a saved payment method to use
+  * `payment` - a card or bank account to charge once without storing it as a payment method. It takes the same properties as `payment` on [Checkout](#checkout), apart from `amount`: `methodType`, `token`, `address`, and the card, ACH or ACSS details `methodType` requires. See [Paying with a card not stored in Cubby](#paying-with-a-card-not-stored-in-cubby)
+* `amount` - the amount in cents to charge the payment method. For saved credit cards at facilities with processing fees configured, the fee is included in (deducted from) this amount.
 
 ### Optional Properties
 * `sendReceiptEmail` - a boolean, defaults to `true`. When `true` or omitted, Cubby emails its receipt if the facility has that email turned on. Set it to `false` when you email the customer your own: Cubby then does not email its receipt for this payment, including when a direct-debit payment settles later. `true` cannot turn on an email the facility has turned off. The text message still follows the facility's settings
@@ -4197,6 +4225,14 @@ The response wraps a single `payment` object:
 * `reason` - a short status label, always populated: `Approved` on success, otherwise the decline reason (`Insufficient funds`) or a fallback such as `Declined` or `Pending`. A non-`null` `reason` does not mean the payment failed — read `status`
 * `explanation` - a fuller description of `reason` where there is one, `null` otherwise, including on success
 
+### Paying with a card not stored in Cubby
+
+A payment made with `payment` is charged once and is not stored as a payment method in Cubby: it does not appear in [Payment Methods Search](#payment-methods-search), and it cannot be used for AutoPay or charged again. To save a card, or to enroll it in AutoPay, use [Create Payment Method](#create-payment-method) and pay with its `paymentMethodId`.
+
+Outside Cubby, the card is handled as follows. On a Stripe facility, the payment is made under the customer's record in Stripe, but Cubby does not ask Stripe to save the card for later charges; a bank debit (`ACH`, `ACSS`) is authorized for this payment only. On a Payabli facility, the Basis Theory token you created stays in Basis Theory until it is deleted.
+
+Cubby charges exactly `amount` and applies all of it to the lease. No credit-card processing fee is charged, whatever the card's funding and the facility's payment settings. Show the customer the `total` from [Preview Charges](#preview-charges) without a `paymentMethodId`, and do not add a surcharge of your own.
+
 ### A declined payment is still a 200
 
 A decline is a completed request, not a failed one: the response is a `200` carrying a `payment` object like
@@ -4209,11 +4245,21 @@ customer twice — and do not show it as a decline. Re-check with [Payments Sear
 resolves.
 
 A non-`2xx` response is different again: the request itself was rejected and no payment was attempted. An
-unknown `leaseId` or `paymentMethodId`, a payment method belonging to a different customer, and a
-non-positive `amount` are all rejected this way. So is an `amount` under one unit of the facility currency
-(`100` cents): Cubby refuses it with a `400` and error code `8104` before the processor sees it. Nothing is
+unknown `leaseId` or `paymentMethodId`, a payment method belonging to a different customer, a request
+with both or neither of `paymentMethodId` and `payment`, a `payment.methodType` the facility does not
+accept, and a non-positive `amount` are all rejected this way. So is an `amount` under one unit of the facility
+currency (`100` cents): Cubby refuses it with a `400` and error code `8104` before the processor sees it. Nothing is
 charged. An `amount` of exactly `100` is accepted. The balance stays on the lease, and AutoPay skips a bill whose
 balance is under the minimum.
+
+Two restrictions that also apply in the tenant portal reject a payment with a `400` before anything is charged,
+whether it uses `paymentMethodId` or `payment`. Staff can still take the payment in Cubby.
+
+* The customer is blocked from paying online with the `methodType` of the saved payment method or of `payment`. The
+  error is `Online payments with this payment method are blocked for this customer. Staff can still take the payment.`
+* The lease is in an active lien or auction, and its lease configuration restricts tenant payments after the lien or
+  auction stage starts. The error is `Online payments are unavailable due to an active lien or auction process.
+  Please contact the facility for assistance.`
 
 ### Add Charge
 
@@ -4655,6 +4701,7 @@ requirement, so the tenant can manage AutoPay again.
 - [Payment Methods Search](#payment-methods-search)
 - [Generating a Payment Token](#generating-a-payment-token)
 - [Create Payment Method](#create-payment-method)
+- [Delete Payment Method](#delete-payment-method)
 
 ### Payment Methods Search
 
@@ -4712,7 +4759,7 @@ only charge a method at a facility running on the same provider.
 Before creating a payment method in Cubby, you must first generate a single-use token through
 your organization's payment gateway. The token is then passed to the
 [Create Payment Method](#create-payment-method) endpoint below as the `token` property, or to
-[Checkout](#checkout) as `payment.token`.
+[Checkout](#checkout) and [Make Payment](#make-payment) as `payment.token`.
 
 Cubby supports two payment gateways — **Stripe** and **Payabli** — configured per facility. A
 given facility uses exactly one of them. To determine which gateway a facility uses, call the
@@ -4906,7 +4953,8 @@ Stripe-backed facility, and a request for it is rejected with a 400 error.
 
 Use the token produced by your gateway — Stripe's `paymentMethod.id` or Basis Theory's `token.id`
 — as the `token` value in the [Create Payment Method](#create-payment-method) endpoint below, or
-as `payment.token` when paying move-in charges through [Checkout](#checkout).
+as `payment.token` when paying move-in charges through [Checkout](#checkout) or paying with a card not
+stored in Cubby through [Make Payment](#make-payment).
 
 ### Create Payment Method
 
@@ -5003,6 +5051,35 @@ Unvalidated payment methods may be rejected by the payment gateway when used for
   the bank sees when the card is saved, a $0 authorization, then shows the facility's name instead of Cubby's.
   The facility must belong to the customer's organization. A card saved without `facilityId` can still be charged
   at any of the customer's facilities. Bank accounts (`ACH`, `ACSS`) are not affected by this property.
+
+### Delete Payment Method
+
+`POST /v1/payment-methods/delete`
+
+> Request Body — payment-methods/delete
+
+```json-doc
+{
+  "paymentMethodId": "pm_V4w64pjUwVK"
+}
+```
+
+> Response Body — payment-methods/delete
+
+```json-doc
+{
+  "status": 200
+}
+```
+
+Removes a saved payment method from its customer in Cubby, including the customer's only one. Leases that paid with it through AutoPay are taken off AutoPay. The card stays with the payment provider: on a Stripe facility it remains attached to the customer in Stripe.
+
+A lease whose AutoPay is required by the facility keeps its payment method: deleting it is rejected with a `400`
+and the error `Set another card for AutoPay first`. Enroll the lease with another payment method through
+[Enable AutoPay](#enable-autopay) first.
+
+### Required Properties
+* `paymentMethodId` - the ID of the payment method to delete
 
 ## Products
 
