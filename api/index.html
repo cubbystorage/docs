@@ -1577,6 +1577,10 @@ var n=this.pipeline.run(e.tokenizer(t)),r=new e.Vector,i=[],o=this._fields.reduc
                   </li>
                 
                   <li>
+                    <a href="#access-logs" class="toc-h2 toc-link" data-title="Access Logs">Access Logs</a>
+                  </li>
+                
+                  <li>
                     <a href="#locks-2" class="toc-h2 toc-link" data-title="Locks">Locks</a>
                   </li>
                 
@@ -1871,6 +1875,10 @@ Example via curl:</p>
 <td><code>search</code>, <code>check</code></td>
 </tr>
 <tr>
+<td>Access Logs</td>
+<td><code>create</code></td>
+</tr>
+<tr>
 <td>Auctions</td>
 <td><code>search</code>, <code>create</code>, <code>start-lien</code>, <code>cancel-lien</code>, <code>settle</code>, <code>complete</code></td>
 </tr>
@@ -1936,7 +1944,7 @@ Example via curl:</p>
 </tr>
 <tr>
 <td>Pricing Groups</td>
-<td><code>search</code>, <code>change-rates</code>, <code>update-discount-strategies</code>, <code>find-unit-for-tier</code></td>
+<td><code>search</code>, <code>change-rates</code>, <code>set-tier-prices</code>, <code>clear-tier-prices</code>, <code>update-discount-strategies</code>, <code>find-unit-for-tier</code></td>
 </tr>
 <tr>
 <td>Products</td>
@@ -2258,11 +2266,17 @@ converted to one, will be rejected with a <code>400</code>.</li>
 <h1 id="changelog">Changelog</h1>
 <h2 id="december-2026">December 2026</h2>
 <ul>
+<li><strong>Access logs: upload gate access logs</strong> — New endpoint <code>POST /v1/access-logs/create</code> stores entries from your own gate system, up to 500 per request, for a facility whose gate system is set up in Cubby as Custom Solution. Entries are matched to customers and vendors by access code and show in Cubby like those of any connected gate. It is available to the <a href="#manager">Manager</a> role. See <a href="#access-logs-create">Access Logs Create</a>.</li>
+<li><strong>Payment and documents links: ended leases are rejected</strong> — <code>POST /v1/leases/get-documents-link</code> and
+<code>POST /v1/leases/get-payment-link</code> now reject a lease that has ended with a <code>400</code>. A payment link is rejected when
+any lease in <code>leaseIds</code> has ended, and the error lists those leases. An ended lease has a <code>moveOutDate</code> on
+<code>POST /v1/leases/search</code>. See <a href="#get-payment-link">Get Payment Link</a> and <a href="#get-documents-link">Get Documents Link</a>.</li>
 <li><strong>Make Payment: online payment restrictions</strong> — <code>POST /v1/leases/make-payment</code> now enforces the two restrictions the tenant portal already enforces. A payment is rejected with a <code>400</code>, and nothing is charged, when staff have blocked the customer from paying online with the <code>methodType</code> of the saved payment method or of <code>payment</code> (error <code>Online payments with this payment method are blocked for this customer. Staff can still take the payment.</code>), or when the lease is in an active lien or auction and its lease configuration restricts tenant payments from the lien or auction stage (error <code>Online payments are unavailable due to an active lien or auction process. Please contact the facility for assistance.</code>). Payments that neither restriction covers are unchanged. See <a href="#make-payment">Make Payment</a>.</li>
 <li><strong>Payments: pay with a card not stored in Cubby, and delete saved payment methods</strong> — <code>POST /v1/leases/make-payment</code> accepts a <code>payment</code> object in place of <code>paymentMethodId</code>: a card or bank account tokenized for this payment only, with the same fields as <code>payment</code> on <a href="#checkout">Checkout</a> apart from <code>amount</code>. Cubby charges it once, does not store it as a payment method, and charges no credit-card processing fee on it. New endpoint <code>POST /v1/payment-methods/delete</code> removes a customer's saved payment method from Cubby, including their only one. See <a href="#make-payment">Make Payment</a> and <a href="#delete-payment-method">Delete Payment Method</a>.</li>
 <li><strong>Products Search: fractional <code>quantity</code></strong> — Products can now be stocked in fractions, such as 2.75 gallons. For such a product, <code>quantity</code> on <code>POST /v1/products/search</code> has up to two decimals, such as <code>2.75</code>. Whole stock is still returned as a whole number, such as <code>3</code>. Merchandise sold through the API is still bought in whole units. See <a href="#products-search">Products Search</a>.</li>
+<li><strong>Create Payment Method: <code>facilityId</code> attributes setup fees</strong> — Cubby now also uses the optional <code>facilityId</code> of <code>POST /v1/payment-methods/create</code> to attribute the payment provider's fees for saving the method to that facility, so a client that is invoiced per facility must send it. See <a href="#create-payment-method">Create Payment Method</a>.</li>
 <li><strong>Products Search: <code>channelAvailability</code></strong> — Product objects returned by <code>POST /v1/products/search</code> now carry <code>channelAvailability</code>, the channels the operator sells the product through: <code>ALL</code> for every channel, including your website, or <code>CUBBY_ONLY</code> for sales through Cubby only. Every assigned product is still returned, whatever its channel availability, and Get Move-In Charges and Checkout accept a <code>CUBBY_ONLY</code> product like any other, so filtering is up to you. It is <code>null</code> when the organization does not use channel availability. If your client parses product objects strictly, add the new property. See <a href="#products-search">Products Search</a>.</li>
-<li><strong>Rent changes: schedule on any billing date up to 12 months ahead, and edit scheduled rent changes</strong> — <code>POST /v1/leases/change-rents</code> accepts any of the lease's billing dates as <code>rentChangeDate</code>, from the default date up to 12 months from today, and no date after a scheduled move-out. <code>POST /v1/leases/get-rent-change-schedules</code> returns a new <code>rentChangeDates</code> list of those dates. The new endpoint <code>POST /v1/leases/update-rent-changes</code> changes the amount and date of a scheduled rent change; after a notice was sent, Cubby emails a replacement notice at the next send, and a higher amount needs full notice. See <a href="#leases-get-rent-change-schedules">Leases Get Rent Change Schedules</a>, <a href="#leases-change-rents">Leases Change Rents</a> and <a href="#leases-update-rent-changes">Leases Update Rent Changes</a>.</li>
+<li><strong>Rent changes: schedule on any billing date up to 12 months ahead, and edit scheduled rent changes</strong> — <code>POST /v1/leases/change-rents</code> accepts any of the lease's billing dates as <code>rentChangeDate</code>, from the default date up to 12 months from today. <code>POST /v1/leases/get-rent-change-schedules</code> returns a new <code>rentChangeDates</code> list of those dates. The new endpoint <code>POST /v1/leases/update-rent-changes</code> changes the amount and date of a scheduled rent change; after a notice was sent, Cubby emails a replacement notice at the next send, and a higher amount needs full notice. See <a href="#leases-get-rent-change-schedules">Leases Get Rent Change Schedules</a>, <a href="#leases-change-rents">Leases Change Rents</a> and <a href="#leases-update-rent-changes">Leases Update Rent Changes</a>.</li>
 <li><strong>Payments: online charges under one currency unit are rejected</strong> — <code>POST /v1/leases/make-payment</code> and <code>POST /v1/leases/checkout</code> reject a card, <code>ACH</code> or <code>ACSS</code> charge of less than one unit of the facility currency (<code>100</code> cents, so <code>$1.00</code> or <code>CA$1.00</code>) with a <code>400</code> and error code <code>8104</code> before anything reaches the payment processor. See <a href="#make-payment">Make Payment</a>.</li>
 <li><strong>Payment Methods Create: optional <code>facilityId</code></strong> — <code>POST /v1/payment-methods/create</code> accepts an optional <code>facilityId</code>, the facility the customer will use the payment method at. When a card is saved for a Stripe facility, the bank shows the $0 check that verifies the card under the facility's name instead of Cubby's. A facility outside the customer's organization, or one your key cannot manage, is rejected with a <code>403</code>. Requests without <code>facilityId</code> are unchanged, and the card can still be charged at any of the customer's facilities. Bank accounts are not affected. See <a href="#create-payment-method">Create Payment Method</a>.</li>
 <li><strong>Access codes: <code>disabledReasons</code></strong> — Access codes on <code>POST /v1/access-codes/search</code> and on the <code>accessCode</code> expansion of <code>POST /v1/leases/search</code> now carry <code>disabledReasons</code>, which explains why a code is disabled, such as an unpaid balance or an unsigned lease. See <a href="#access-codes-search">Access Codes Search</a>.</li>
@@ -2279,7 +2293,9 @@ lease, priced against its rent. The new endpoints are available to the <a href="
 <li><strong>Get Documents</strong> — New endpoint <code>POST /v1/leases/get-documents</code> lists a lease's documents, archived ones and those still waiting for the customer's signature included, each with its <code>name</code>, <code>type</code>, <code>status</code>, <code>archived</code> flag and <code>createdAt</code>. A stored document carries a <code>downloadUrl</code> to its file, valid for 15 minutes; it is <code>null</code> for an API key without access to PII. The images of the customer's ID are not listed. See <a href="#get-documents">Get Documents</a>.</li>
 <li><strong>Leases Get Compliances: read access</strong> — <code>POST /v1/leases/get-compliances</code> now accepts API keys with read access to leases, such as the Search and Coverages roles. It used to require permission to manage leases. See <a href="#leases-get-compliances">Leases Get Compliances</a>.</li>
 <li><strong>Checkout: customers blocked from paying online</strong> — Staff can now block a customer from paying online by card, by bank transfer, or both. <code>POST /v1/leases/checkout</code> for an existing customer with a block on the requested <code>methodType</code> is rejected with a <code>400</code> and the error <code>Online payments with this payment method are blocked for this customer. Staff can still take the payment.</code> The customer is the one named by <code>customerId</code>, or the customer of the lead or reservation the rental would use. The rejection comes before any lead is created or anything is charged, so nothing is left behind. A <code>methodType</code> that is not blocked still goes through, and requests that send new customer details are unchanged. See <a href="#checkout">Checkout</a>.</li>
+<li><strong>Pricing groups: set and clear explicit tier prices</strong> — New endpoint <code>POST /v1/pricing-groups/set-tier-prices</code> sets exact Good, Better and Best prices for up to 1,000 pricing groups. Good becomes the web rate, and Better and Best replace the prices calculated from the strategy. New endpoint <code>POST /v1/pricing-groups/clear-tier-prices</code> removes Better and Best. Pricing groups with explicit prices carry <code>tierPriceOverride</code>, and <code>tierWebRates</code> returns the prices in effect on <code>APPROVED</code> groups. Available to the <a href="#manager">Manager</a> role. See <a href="#pricing-groups-set-tier-prices">Pricing Groups Set Tier Prices</a> and <a href="#pricing-groups-clear-tier-prices">Pricing Groups Clear Tier Prices</a>.</li>
 <li><strong>Leases: <code>autoPayRequired</code></strong> — Lease objects returned by the API, including <code>POST /v1/leases/search</code> and the lease expansions of the customers, units and auctions searches, now carry <code>autoPayRequired</code>, <code>true</code> when the lease requires AutoPay because it moved in through a storefront set to &quot;Required&quot; or was marked when its facility was imported. See <a href="#leases-search">Leases Search</a>.</li>
+<li><strong>General Ledger reports: <code>EXTERNAL_MANAGER_SPECIAL</code></strong> — The <a href="#general-ledger-cash-based-report">General Ledger Cash Based Report</a> and the <a href="#general-ledger-accrual-based-report">General Ledger Accrual Based Report</a> can return a new <code>account</code>, <code>EXTERNAL_MANAGER_SPECIAL</code>: the fee a third-party platform kept from a Manager Special sale. The sale itself is in <code>MANAGER_SPECIAL_SALES</code>, at its full amount. In the accrual report, <code>EXTERNAL_MANAGER_SPECIAL</code> is also a <code>taxCategory</code>.</li>
 <li><strong>Coverage: private policy document on leases</strong> — Lease objects returned by <code>POST /v1/leases/search</code> now carry <code>privatePolicyDocument</code>, the customer's proof of their own insurance, with its <code>status</code> (<code>PENDING_APPROVAL</code>, <code>APPROVED</code> or <code>REJECTED</code>) and <code>uploadedAt</code>. See <a href="#leases-search">Leases Search</a>.</li>
 <li><strong>Coverage: approve or reject a private policy document</strong> — New endpoints <code>POST /v1/coverage/approve-private-policy</code> and <code>POST /v1/coverage/reject-private-policy</code> approve or reject the customer's private policy document. See <a href="#approve-private-policy">Approve Private Policy</a>.</li>
 <li><strong>Coverage: cancel a scheduled coverage change</strong> — New endpoint <code>POST /v1/coverage/cancel-coverage-change</code> cancels a lease's scheduled coverage change (<code>coverageChange</code>). See <a href="#cancel-coverage-change">Cancel Coverage Change</a>.</li>
@@ -2647,6 +2663,80 @@ and there is no access time zone.</p>
 <li><code>message</code> - a message indicating the result of the check; examples include <code>&quot;Access allowed&quot;</code>, <code>&quot;Code not found&quot;</code>, and
 <code>&quot;Code disabled&quot;</code></li>
 </ul>
+<h2 id="access-logs">Access Logs</h2>
+<ul>
+<li><a href="#access-logs-create">Access Logs Create</a></li>
+</ul>
+<h3 id="access-logs-create">Access Logs Create</h3>
+<p><code>POST /v1/access-logs/create</code></p>
+<blockquote>
+<p>Request Body — access-logs/create</p>
+</blockquote>
+<pre class="highlight tab tab-json"><code>{
+  <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_&lt;ID&gt;&quot;</span>,
+  <span class="hljs-attr">&quot;entries&quot;</span>: [
+    {
+      <span class="hljs-attr">&quot;occurredAt&quot;</span>: <span class="hljs-string">&quot;2026-12-20T23:30:00Z&quot;</span>,
+      <span class="hljs-attr">&quot;code&quot;</span>: <span class="hljs-string">&quot;1575&quot;</span>,
+      <span class="hljs-attr">&quot;gate&quot;</span>: <span class="hljs-string">&quot;Front gate&quot;</span>,
+      <span class="hljs-attr">&quot;result&quot;</span>: <span class="hljs-string">&quot;GRANTED&quot;</span>
+    },
+    {
+      <span class="hljs-attr">&quot;occurredAt&quot;</span>: <span class="hljs-string">&quot;2026-12-21T00:05:12Z&quot;</span>,
+      <span class="hljs-attr">&quot;code&quot;</span>: <span class="hljs-string">&quot;9999&quot;</span>,
+      <span class="hljs-attr">&quot;gate&quot;</span>: <span class="hljs-string">&quot;Exit keypad&quot;</span>,
+      <span class="hljs-attr">&quot;result&quot;</span>: <span class="hljs-string">&quot;DENIED&quot;</span>,
+      <span class="hljs-attr">&quot;reason&quot;</span>: <span class="hljs-string">&quot;OUTSIDE_OF_HOURS&quot;</span>
+    }
+  ]
+}
+</code></pre>
+<blockquote>
+<p>Response Body — access-logs/create</p>
+</blockquote>
+<pre class="highlight tab tab-json"><code>{
+  <span class="hljs-attr">&quot;status&quot;</span>: <span class="hljs-number">200</span>,
+  <span class="hljs-attr">&quot;data&quot;</span>: {
+    <span class="hljs-attr">&quot;created&quot;</span>: <span class="hljs-number">2</span>
+  }
+}
+</code></pre>
+<p>Stores gate access log entries from your own gate system. The facility's gate system must be set up in Cubby as Custom
+Solution. Stored entries show in Cubby like those of any connected gate: in the gate access logs and in the customer's
+activity.</p>
+<p>Each entry is stored for the customer or vendor who holds its <code>code</code> at the facility when you send it. If nobody holds
+the code, the entry is stored without a customer or vendor, and a denied one shows as an unknown code, whatever its
+<code>reason</code>.</p>
+<p>A request can safely be sent again: an entry with the same <code>occurredAt</code>, <code>code</code>, <code>gate</code> and <code>result</code> as a stored one is
+ignored. If two requests with the same entry run at the same time, one can be rejected with a <code>400</code> and store nothing.
+Send it again to store its other entries. Stored entries cannot be changed or deleted through the API.</p>
+<h3 id="required-properties-3">Required Properties</h3>
+<ul>
+<li><code>facilityId</code> - the ID of the facility the entries happened at</li>
+<li><code>entries</code> - the entries to store, from 1 to 500 per request. Each entry has:
+<ul>
+<li><code>occurredAt</code> - when the entry happened, as an ISO-8601 UTC timestamp (e.g. <code>2026-12-20T23:30:00Z</code>), at most 5
+minutes in the future. A UTC offset in place of <code>Z</code>, such as <code>2026-12-20T18:30:00-05:00</code>, is also accepted. Send it
+at least to the second, or repeated attempts with the same code are stored as one</li>
+<li><code>code</code> - the access code entered at the gate, with any leading zeros, at most 255 characters</li>
+<li><code>gate</code> - the name of the gate or keypad, at most 255 characters</li>
+<li><code>result</code> - <code>GRANTED</code> when the gate let the person through, <code>DENIED</code> when it refused them</li>
+<li><code>reason</code> - optional, only for a <code>DENIED</code> entry: why the gate refused the code. <code>CODE_DISABLED</code> when the code is
+disabled, <code>OUTSIDE_OF_HOURS</code> when it gives no access at that time or at that gate</li>
+</ul>
+</li>
+</ul>
+<h3 id="response-parameters-3">Response Parameters</h3>
+<ul>
+<li><code>created</code> - the number of entries stored by this request, without the ones that were already stored</li>
+</ul>
+<h3 id="error-conditions">Error Conditions</h3>
+<ul>
+<li>A facility whose gate system is not set up as Custom Solution, or that also has a connected gate system, is rejected
+with a <code>400</code></li>
+<li>A request with a missing or invalid property, with no entries or with more than 500 is rejected with a <code>400</code>, and
+nothing is stored</li>
+</ul>
 <h2 id="locks-2">Locks</h2>
 <ul>
 <li><a href="#lock-register">Lock Register</a></li>
@@ -2690,17 +2780,17 @@ the <a href="#changelog">Changelog</a>.</p>
 </code></pre>
 <p>Adds a new lock to the system. The lock is initially in an &quot;available&quot; state.
 Available locks can be associated with a location until they are attached to a unit.</p>
-<h3 id="required-properties-3">Required Properties</h3>
+<h3 id="required-properties-4">Required Properties</h3>
 <ul>
 <li><code>serial</code> - the serial number of the lock</li>
 <li><code>combo</code> - the current combination for unlocking the lock</li>
 <li><code>location</code> - the <code>facility</code> or <code>organization</code> where the lock is physically present</li>
 </ul>
-<h3 id="error-conditions">Error Conditions</h3>
+<h3 id="error-conditions-2">Error Conditions</h3>
 <ul>
 <li>It is an error to add a lock whose serial already exists in the system</li>
 </ul>
-<h3 id="response-parameters-3">Response Parameters</h3>
+<h3 id="response-parameters-4">Response Parameters</h3>
 <table>
 <thead>
 <tr>
@@ -2754,7 +2844,7 @@ Available locks can be associated with a location until they are attached to a u
 }
 </code></pre>
 <p>Search for locks by organization, or for the locks attached to a single lease</p>
-<h3 id="required-properties-4">Required Properties</h3>
+<h3 id="required-properties-5">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending neither, or both, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>organizationId</code> - limits results to locks held by a particular organization</li>
@@ -2766,7 +2856,7 @@ Available locks can be associated with a location until they are attached to a u
 integrations need not change. New integrations should send the <code>where</code> wrapper shown above, which is the shape
 every other search endpoint takes. When both are present the wrapper wins. Any change to this will be announced
 in the <a href="#changelog">Changelog</a>.</p>
-<h3 id="response-parameters-4">Response Parameters</h3>
+<h3 id="response-parameters-5">Response Parameters</h3>
 <table>
 <thead>
 <tr>
@@ -2825,7 +2915,7 @@ in the <a href="#changelog">Changelog</a>.</p>
 }
 </code></pre>
 <p>Marks the lock as disabled, detaching it from any units it may be attached to.</p>
-<h3 id="required-properties-5">Required Properties</h3>
+<h3 id="required-properties-6">Required Properties</h3>
 <ul>
 <li><code>lockId</code> - the ID of the lock which will be disabled</li>
 <li><code>reason</code> - the reason for disabling the lock, which can be <code>DAMAGED</code> or <code>MISSING</code></li>
@@ -2847,7 +2937,7 @@ in the <a href="#changelog">Changelog</a>.</p>
 }
 </code></pre>
 <p>Attaches a lock to a unit either by renting it to a tenant or by restricting access to the unit.</p>
-<h3 id="required-properties-6">Required Properties</h3>
+<h3 id="required-properties-7">Required Properties</h3>
 <ul>
 <li><code>lockId</code> - the ID of the lock</li>
 <li><code>attachTo</code> - the ID of the space the lock will be attached to</li>
@@ -2859,7 +2949,7 @@ the purpose of the lock is to restrict access to the unit</li>
 <ul>
 <li><code>actor</code> - the user who performed this action</li>
 </ul>
-<h3 id="error-conditions-2">Error Conditions</h3>
+<h3 id="error-conditions-3">Error Conditions</h3>
 <ul>
 <li>Cannot attach a lock to a space which already has a different lock attached to it</li>
 </ul>
@@ -2875,7 +2965,7 @@ the purpose of the lock is to restrict access to the unit</li>
 </code></pre>
 <p>Puts the lock back into inventory, detaching it from any unit it may be currently attached to and
 marking it available for re-use.</p>
-<h3 id="required-properties-7">Required Properties</h3>
+<h3 id="required-properties-8">Required Properties</h3>
 <ul>
 <li><code>lockId</code> - the ID of the lock</li>
 </ul>
@@ -2895,7 +2985,7 @@ marking it available for re-use.</p>
 </code></pre>
 <p>Transfers the lock to a different facility, which must belong to the same organization as the lock's current facility.
 The lock must not be attached to a unit.</p>
-<h3 id="required-properties-8">Required Properties</h3>
+<h3 id="required-properties-9">Required Properties</h3>
 <ul>
 <li><code>lockId</code> - the ID of the lock</li>
 <li><code>facilityId</code> - the ID of the facility to which the lock will be transferred</li>
@@ -2997,7 +3087,7 @@ returned</li>
 }
 </code></pre>
 <p>Search for managers by facility, organization, or contact information</p>
-<h3 id="required-properties-9">Required Properties</h3>
+<h3 id="required-properties-10">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending neither, or both, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>facilityId</code> - limits results to managers at a specific facility</li>
@@ -3140,7 +3230,7 @@ against one month of rent too, then is charged every 3, 6 or 12 months from the 
 this day pays the prorated rest of the move-in month plus its first full period at move-in. One that moves in before
 it pays the prorated rest of the month only. <code>32</code> turns this off.</li>
 </ul>
-<h3 id="required-properties-10">Required Properties</h3>
+<h3 id="required-properties-11">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending none, or more than one, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>facilityId</code> - limits results to a specific facility</li>
@@ -3219,7 +3309,7 @@ once. They are commonly used to present several nearby facilities as a single lo
 </code></pre>
 <p>Each facility group always includes a <code>facilityIds</code> array — the ext ids of its member facilities (empty when the
 group has none). This requires no expansion.</p>
-<h3 id="required-properties-11">Required Properties</h3>
+<h3 id="required-properties-12">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending neither, or both, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>facilityGroupId</code> - returns the single matching facility group</li>
@@ -3308,7 +3398,7 @@ each group's <code>facilityIds</code>. Without the expansion, only the per-group
 reserved unit can still be <code>rentable</code>: leasing it is not blocked. Use this flag to hide or label held units on a
 storefront.</li>
 </ul>
-<h3 id="required-properties-12">Required Properties</h3>
+<h3 id="required-properties-13">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending none, or more than one, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>unitId</code> - limits results to a specific unit</li>
@@ -3333,7 +3423,7 @@ storefront.</li>
 }
 </code></pre>
 <p>Sets the rentability of a unit.</p>
-<h3 id="required-properties-13">Required Properties</h3>
+<h3 id="required-properties-14">Required Properties</h3>
 <ul>
 <li><code>unitId</code> - the ID of the unit to update</li>
 <li><code>rentable</code> - boolean indicating if the unit is rentable or not</li>
@@ -3357,6 +3447,8 @@ storefront.</li>
 <ul>
 <li><a href="#pricing-group-search">Pricing Group Search</a></li>
 <li><a href="#pricing-groups-change-rates">Pricing Groups Change Rates</a></li>
+<li><a href="#pricing-groups-set-tier-prices">Pricing Groups Set Tier Prices</a></li>
+<li><a href="#pricing-groups-clear-tier-prices">Pricing Groups Clear Tier Prices</a></li>
 <li><a href="#pricing-groups-update-discount-strategies">Pricing Groups Update Discount Strategies</a></li>
 <li><a href="#pricing-groups-find-unit-for-tier">Pricing Groups Find Unit For Tier</a></li>
 <li><a href="#discounts-search">Discounts Search</a></li>
@@ -3420,7 +3512,11 @@ storefront.</li>
         <span class="hljs-attr">&quot;valuePricingStatus&quot;</span>: <span class="hljs-string">&quot;APPROVED&quot;</span>,
         <span class="hljs-attr">&quot;availableTiers&quot;</span>: [ <span class="hljs-string">&quot;LOWEST&quot;</span>, <span class="hljs-string">&quot;MEDIUM&quot;</span>, <span class="hljs-string">&quot;HIGHEST&quot;</span> ],
         <span class="hljs-attr">&quot;rentableTiers&quot;</span>: [ <span class="hljs-string">&quot;LOWEST&quot;</span>, <span class="hljs-string">&quot;MEDIUM&quot;</span>, <span class="hljs-string">&quot;HIGHEST&quot;</span> ],
-        <span class="hljs-attr">&quot;tierWebRates&quot;</span>: [ <span class="hljs-number">18000</span>, <span class="hljs-number">20000</span>, <span class="hljs-number">22000</span> ]
+        <span class="hljs-attr">&quot;tierWebRates&quot;</span>: [ <span class="hljs-number">18000</span>, <span class="hljs-number">20050</span>, <span class="hljs-number">22075</span> ],
+        <span class="hljs-attr">&quot;tierPriceOverride&quot;</span>: {
+          <span class="hljs-attr">&quot;mediumTierRate&quot;</span>: <span class="hljs-number">20050</span>,
+          <span class="hljs-attr">&quot;highestTierRate&quot;</span>: <span class="hljs-number">22075</span>
+        }
       },
       {<span class="hljs-comment">/* ... */</span>}
     ],
@@ -3437,7 +3533,7 @@ storefront.</li>
 }
 </code></pre>
 <p>Search for pricing groups by facilityId or pricingGroupId.</p>
-<h3 id="required-properties-14">Required Properties</h3>
+<h3 id="required-properties-15">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending none, or more than one, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>facilityId</code> - limits results to pricing groups in a particular facility</li>
@@ -3451,7 +3547,7 @@ endpoint are <code>discounts</code>, <code>facilities</code>, <code>valuePricing
 <a href="#discounts-search">Discounts Search</a>, including the <code>discountStrategyId</code> of the strategy that holds the discount
 and the <code>pricingGroups</code> array that carries the channel <code>visibility</code> configured for each assignment</li>
 </ul>
-<h3 id="response-parameters-5">Response Parameters</h3>
+<h3 id="response-parameters-6">Response Parameters</h3>
 <ul>
 <li><code>standardRate</code>, <code>walkInRate</code>, <code>webRate</code>, <code>strikethroughRate</code> - rates in cents, per one billing cycle of the pricing
 group's facility (<code>billingCycle</code> on <a href="#facilities-search">Facilities Search</a>). At a <code>DAYS_28</code> facility they are
@@ -3479,23 +3575,26 @@ reservations hold nothing back and <code>rentableUnits</code> equals <code>avail
 <code>NOT_CONFIGURED</code> (no strategy assigned), <code>REVIEW_REQUIRED</code> (a strategy is assigned but one or more active units
 have no tier), or <code>APPROVED</code> (a strategy is assigned and every active unit has a tier). Tier pricing is live only
 when <code>APPROVED</code>: one unassigned unit turns it off for the whole group, which then sells at its single rate.</li>
-<li><code>availableTiers</code> - the value-pricing tiers a customer without a reservation can rent now.
-This list always matches <code>rentableTiers</code>. Both fields appear only on an <code>APPROVED</code> group.
-Reservations reduce capacity before tier filling applies. A reservation that names a vacant unit or a tier
-removes one vacant unit from that tier. A reservation that names neither reduces group capacity.
-Both lists are empty when <code>rentableUnits</code> is <code>0</code>. Overbooking ignores reservation holds.
-With filling enabled, one rentable unit offers <code>LOWEST</code>.
-Fill all tiers offers two rentable units as <code>LOWEST</code> and <code>MEDIUM</code>, with <code>HIGHEST</code> sold out.
-Fill lower tiers never offers a unit above its assigned tier. Two <code>LOWEST</code> units therefore offer only <code>LOWEST</code>.
-A unit keeps its assigned tier even when offered at another tier's price.
-With filling off, units are offered only in their assigned tiers.
-Offer only the tiers in this list. Resolve a chosen tier to a concrete unit with <code>find-unit-for-tier</code>.</li>
-<li><code>rentableTiers</code> - the same list as <code>availableTiers</code>, with the same order and reservation rules.
-Present only on an <code>APPROVED</code> group.</li>
+<li><code>availableTiers</code> - the value-pricing tiers a customer without a reservation can rent now. Offer only these tiers, and
+get the unit for a chosen tier with <a href="#pricing-groups-find-unit-for-tier">Pricing Groups Find Unit For Tier</a>. Present
+only on an <code>APPROVED</code> group, and empty when <code>rentableUnits</code> is <code>0</code>. Depending on the tier filling setting of the
+strategy in the Cubby app, a tier with no free unit of its own can be offered with a unit from another tier</li>
+<li><code>rentableTiers</code> - the same list as <code>availableTiers</code></li>
 <li><code>tierWebRates</code> - the 3 value-pricing tier prices at the web rate, in Good, Better, Best (<code>LOWEST</code>, <code>MEDIUM</code>,
 <code>HIGHEST</code>) order, in cents, per one billing cycle of the facility, like <code>webRate</code>. They are the prices Cubby
 charges for an in-app rental at the web rate. Present only on an <code>APPROVED</code> group. All 3 are always listed, even
-when a tier cannot be rented now; <code>availableTiers</code> says which tiers can be rented</li>
+when a tier cannot be rented now; <code>availableTiers</code> says which tiers can be rented. Explicit prices
+from <code>tierPriceOverride</code> are included</li>
+<li><code>tierPriceOverride</code> - the explicit Better and Best prices, set with
+<a href="#pricing-groups-set-tier-prices">Pricing Groups Set Tier Prices</a> or by a manager in the Cubby app. Omitted when
+neither tier has one. They apply only while the group is <code>APPROVED</code>. It has:
+<ul>
+<li><code>mediumTierRate</code> - the Better (<code>MEDIUM</code>) price, in cents, per one billing cycle of the facility. <code>null</code> when
+Better follows the strategy</li>
+<li><code>highestTierRate</code> - the Best (<code>HIGHEST</code>) price, in cents, per one billing cycle of the facility. <code>null</code> when Best
+follows the strategy</li>
+</ul>
+</li>
 </ul>
 <h3 id="pricing-groups-change-rates">Pricing Groups Change Rates</h3>
 <p><code>POST /v1/pricing-groups/change-rates</code></p>
@@ -3516,7 +3615,7 @@ when a tier cannot be rented now; <code>availableTiers</code> says which tiers c
 }
 </code></pre>
 <p>Changes rates for pricing groups. Only the rates that are to be updated need to be included in the request.</p>
-<h3 id="required-properties-15">Required Properties</h3>
+<h3 id="required-properties-16">Required Properties</h3>
 <ul>
 <li><code>pricingGroupId</code> - the ID of the pricing group to update</li>
 </ul>
@@ -3527,6 +3626,93 @@ when a tier cannot be rented now; <code>availableTiers</code> says which tiers c
 <li><code>walkInRate</code> - the new walk-in rate for the pricing group.  If <code>null</code>, the walk-in rate defaults to the configured pricing strategy, or the pricing group's standard rate.</li>
 <li><code>strikethroughRate</code> - the strikethrough price to display on the storefront.  If <code>null</code>, the strikethrough price is disabled.  Even when enabled, the strikethrough price won't display on your storefront when it's less than or equal to the web rate.</li>
 <li><code>targetRate</code> - the new target rate for the pricing group, above <code>0</code>. If <code>null</code>, the target rate is removed, and <a href="#pricing-group-search">Pricing Group Search</a> no longer returns one.</li>
+</ul>
+<h3 id="pricing-groups-set-tier-prices">Pricing Groups Set Tier Prices</h3>
+<p><code>POST /v1/pricing-groups/set-tier-prices</code></p>
+<blockquote>
+<p>Request Body — pricing-groups/set-tier-prices</p>
+</blockquote>
+<pre class="highlight tab tab-json"><code>{
+  <span class="hljs-attr">&quot;pricingGroups&quot;</span>: [
+    {
+      <span class="hljs-attr">&quot;pricingGroupId&quot;</span>: <span class="hljs-string">&quot;pg_4a2da7d271a&quot;</span>,
+      <span class="hljs-attr">&quot;lowestTierRate&quot;</span>: <span class="hljs-number">10050</span>,
+      <span class="hljs-attr">&quot;mediumTierRate&quot;</span>: <span class="hljs-number">11575</span>,
+      <span class="hljs-attr">&quot;highestTierRate&quot;</span>: <span class="hljs-number">13025</span>
+    }
+  ]
+}
+</code></pre>
+<blockquote>
+<p>Response Body — pricing-groups/set-tier-prices</p>
+</blockquote>
+<pre class="highlight tab tab-json"><code>{
+  <span class="hljs-attr">&quot;status&quot;</span>: <span class="hljs-number">200</span>
+}
+</code></pre>
+<p>Sets exact Good, Better and Best (<code>LOWEST</code>, <code>MEDIUM</code>, <code>HIGHEST</code>) prices for one or more value-pricing pricing
+groups. Use it when your system calculates the tier prices itself.</p>
+<ul>
+<li><code>lowestTierRate</code> becomes the web rate, as <code>webRate</code> on <a href="#pricing-groups-change-rates">Pricing Groups Change Rates</a>
+does</li>
+<li><code>mediumTierRate</code> and <code>highestTierRate</code> replace the prices calculated from the strategy increases.
+<a href="#pricing-group-search">Pricing Group Search</a> returns them in <code>tierPriceOverride</code></li>
+</ul>
+<p>Better and Best are charged exactly as sent on every channel, and do not change when the web rate or the walk-in rate
+changes. The storefront shows them rounded to the nearest whole dollar.</p>
+<p>You can set prices on a group in any <code>valuePricingStatus</code>, but Better and Best are sold only while it is <code>APPROVED</code>.</p>
+<p>The prices stay until you replace them, remove them with
+<a href="#pricing-groups-clear-tier-prices">Pricing Groups Clear Tier Prices</a>, or the group's value pricing strategy is removed
+or replaced. A manager can also change or remove them in the Cubby app.</p>
+<h3 id="required-properties-17">Required Properties</h3>
+<ul>
+<li><code>pricingGroups</code> - the pricing groups to change, from 1 to 1,000 entries. Each entry has:
+<ul>
+<li><code>pricingGroupId</code> - the ID of the pricing group</li>
+<li><code>lowestTierRate</code> - the Good (<code>LOWEST</code>) price, in cents, per one billing cycle of the facility, like <code>webRate</code></li>
+<li><code>mediumTierRate</code> - the Better (<code>MEDIUM</code>) price, in cents, per one billing cycle of the facility</li>
+<li><code>highestTierRate</code> - the Best (<code>HIGHEST</code>) price, in cents, per one billing cycle of the facility</li>
+</ul>
+</li>
+</ul>
+<p>Each price must be an integer from 1 to 10000000 ($100,000). A value with a decimal point, such as <code>11575.0</code>, is
+rejected with a <code>400</code>.</p>
+<h3 id="error-conditions-4">Error Conditions</h3>
+<p>The request is all or nothing: if any entry fails, no prices change. It is rejected with a <code>400</code> when:</p>
+<ul>
+<li>two entries name the same pricing group</li>
+<li>a pricing group has no value pricing strategy</li>
+<li><code>mediumTierRate</code> is less than <code>lowestTierRate</code> plus 100 cents, rounded up to a whole dollar. For example, with a
+<code>lowestTierRate</code> of 10050, <code>mediumTierRate</code> must be at least 10200</li>
+<li><code>highestTierRate</code> is less than <code>mediumTierRate</code> plus 100 cents</li>
+</ul>
+<h3 id="pricing-groups-clear-tier-prices">Pricing Groups Clear Tier Prices</h3>
+<p><code>POST /v1/pricing-groups/clear-tier-prices</code></p>
+<blockquote>
+<p>Request Body — pricing-groups/clear-tier-prices</p>
+</blockquote>
+<pre class="highlight tab tab-json"><code>{
+  <span class="hljs-attr">&quot;pricingGroupIds&quot;</span>: [
+    <span class="hljs-string">&quot;pg_4a2da7d271a&quot;</span>
+  ]
+}
+</code></pre>
+<blockquote>
+<p>Response Body — pricing-groups/clear-tier-prices</p>
+</blockquote>
+<pre class="highlight tab tab-json"><code>{
+  <span class="hljs-attr">&quot;status&quot;</span>: <span class="hljs-number">200</span>
+}
+</code></pre>
+<p>Removes the explicit Better and Best prices, including those a manager set in the Cubby app. Both tiers then follow the
+strategy increases again, and <a href="#pricing-group-search">Pricing Group Search</a> no longer returns <code>tierPriceOverride</code>.</p>
+<p>Good does not change. To remove a web rate override, send <code>webRate: null</code> to
+<a href="#pricing-groups-change-rates">Pricing Groups Change Rates</a>.</p>
+<p>Clearing a pricing group that has no explicit prices succeeds and changes nothing. A request that names the same
+pricing group more than once is rejected with a <code>400</code>, and changes nothing.</p>
+<h3 id="required-properties-18">Required Properties</h3>
+<ul>
+<li><code>pricingGroupIds</code> - the IDs of the pricing groups to clear, from 1 to 1,000 IDs</li>
 </ul>
 <h3 id="pricing-groups-update-discount-strategies">Pricing Groups Update Discount Strategies</h3>
 <p><code>POST /v1/pricing-groups/update-discount-strategies</code></p>
@@ -3559,17 +3745,13 @@ when a tier cannot be rented now; <code>availableTiers</code> says which tiers c
 </code></pre>
 <p>Assigns discount strategies to pricing groups, changes the <code>visibility</code> of an assignment, and unassigns strategies.
 Use <a href="#discount-strategies-search">Discount Strategies Search</a> to get the <code>discountStrategyId</code> of a strategy and the
-pricing groups that it is assigned to. After the request, Discount Strategies Search shows the change, and so does
-<a href="#discounts-search">Discounts Search</a> for a strategy that holds discounts; a strategy with an empty <code>discounts</code>
-list has no discounts to show there.</p>
-<p>The request changes only the strategies that it names. A strategy that is assigned to the pricing group and that the
-request does not name stays assigned, with the same <code>visibility</code>.</p>
-<p>The whole request is one transaction. When the API rejects one entry, nothing changes in any pricing group of the
-request.</p>
-<p>To assign a strategy, add it to <code>assign</code> with a <code>visibility</code>. When the strategy is already assigned to the pricing
-group, the request changes the <code>visibility</code> of the assignment. To unassign a strategy, add its ID to <code>unassign</code>.
-Unassigning a strategy that is not assigned to the pricing group does nothing, so you can send the same request again
-safely.</p>
+pricing groups it is assigned to.</p>
+<ul>
+<li>To assign a strategy, or to change the <code>visibility</code> of one that is already assigned, add it to <code>assign</code></li>
+<li>To unassign a strategy, add its ID to <code>unassign</code>. Unassigning a strategy that is not assigned does nothing</li>
+</ul>
+<p>Strategies that the request does not name stay as they are. The request is all or nothing: if any entry is rejected,
+nothing changes.</p>
 <p>The request gets a <code>400</code>, and changes nothing, when:</p>
 <ul>
 <li>an <code>assign</code> entry names an inactive strategy (<code>active</code> is <code>false</code>). You can unassign an inactive strategy.</li>
@@ -3583,14 +3765,9 @@ organizations. When the key cannot access the strategy's organization, the reque
 <li>the same <code>discountStrategyId</code> is more than once in the <code>assign</code> and <code>unassign</code> lists of one pricing group: twice in
 <code>assign</code>, twice in <code>unassign</code>, or once in each.</li>
 </ul>
-<p>The request gets a <code>403</code> when the API key cannot access a pricing group or a strategy of the request, or when an ID
-is not known. The request also gets a <code>403</code> when its strategies belong to more than one organization. A request whose
-entries assign and unassign no strategies needs access to the pricing groups only, and changes nothing.</p>
-<p>The API checks a request in this order, and the first failure decides the response: the shape of the request
-(<code>400</code>), then access (<code>403</code>), then the rules on strategies (<code>400</code>). For example, a key without access that sends an
-<code>assign</code> entry without <code>visibility</code> gets a <code>400</code>, and a request with a duplicate entry and an unknown strategy ID
-gets a <code>403</code>.</p>
-<h3 id="required-properties-16">Required Properties</h3>
+<p>The request gets a <code>403</code> when an ID is not known, when the API key cannot access a pricing group or a strategy, or when
+the strategies belong to more than one organization.</p>
+<h3 id="required-properties-19">Required Properties</h3>
 <ul>
 <li><code>pricingGroups</code> - the pricing groups to change, with at least one entry. Each entry has:
 <ul>
@@ -3639,26 +3816,24 @@ the strategy in the pricing group</li>
   }
 }
 </code></pre>
-<p>Resolves a value-pricing tier to the concrete unit a renter would be assigned, using the same ranking the storefront
-applies: <code>HIGHEST</code> maps to the best-ranked available unit, <code>LOWEST</code> to the lowest-ranked, and <code>MEDIUM</code> to the unit
-closest to the middle of the ranking. A unit that a reservation names is skipped for the next one in the tier,
-unless the facility allows overbooking. Call <a href="#pricing-group-search">Pricing Group Search</a> first and offer only the
-tiers listed in <code>rentableTiers</code>.</p>
-<h3 id="required-properties-17">Required Properties</h3>
+<p>Returns the unit a customer without a reservation gets for a value-pricing tier: of the units the tier is offered with,
+the one that has been vacant the longest. Units held by reservations are skipped, unless the facility allows
+overbooking. Call <a href="#pricing-group-search">Pricing Group Search</a> first and offer only the tiers listed in
+<code>availableTiers</code>.</p>
+<h3 id="required-properties-20">Required Properties</h3>
 <ul>
 <li><code>pricingGroupId</code> - the pricing group to resolve the unit within</li>
 <li><code>tier</code> - the selected value-pricing tier, one of <code>LOWEST</code>, <code>MEDIUM</code>, <code>HIGHEST</code></li>
 </ul>
-<h3 id="response-parameters-6">Response Parameters</h3>
+<h3 id="response-parameters-7">Response Parameters</h3>
 <ul>
 <li><code>unitId</code> - the ID of the resolved unit. Omitted when no unit is found; <code>unavailableReason</code> then says why.</li>
 <li><code>unavailableReason</code> - why no unit was found, present whenever <code>unitId</code> is omitted:
 <ul>
 <li><code>VALUE_PRICING_INACTIVE</code> - the pricing group's <code>valuePricingStatus</code> is not <code>APPROVED</code>, so it sells no tier</li>
 <li><code>NO_INVENTORY</code> - the group has no free unit</li>
-<li><code>RESERVED_OUT</code> - the group has free units, but reservations hold every one of them (its <code>rentableUnits</code> is <code>0</code>),
-or leave no eligible unit for the requested <code>tier</code> after tier filling,
-or name every unit the <code>tier</code> is offered with. At a facility that allows overbooking this is never returned</li>
+<li><code>RESERVED_OUT</code> - the group has free units, but reservations hold every unit the <code>tier</code> could be offered with. Never
+returned at a facility that allows overbooking</li>
 <li><code>TIER_UNAVAILABLE</code> - the group has units to rent, but the requested <code>tier</code> is not currently offered (i.e. not
 present in the group's <code>availableTiers</code>)</li>
 </ul>
@@ -3738,7 +3913,7 @@ strategy groups discounts, and an operator assigns the strategy, not the discoun
 <p><code>NOW</code> and <code>NEXT_MONTH</code> differ only when the move-in period is prorated, for example when the facility bills on the 1st. With anniversary billing they behave the same.</p>
 <p><code>startAfterMonths</code> is <code>0</code> unless <code>discountStart</code> is <code>SPECIFIC_MONTH</code>.</p>
 <p>Each discount also carries a <code>pricingGroups</code> array listing every pricing group it applies to. Each entry has the pricing group's <code>pricingGroupId</code> and <code>name</code>, plus the <code>visibility</code> (<code>ALL</code>, <code>CUBBY_ONLY</code> or <code>CALL_CENTER_ONLY</code>) configured for that discount in that pricing group — visibility is per discount-and-pricing-group pairing, so the same pricing group may show a different value on a different discount.</p>
-<h3 id="required-properties-18">Required Properties</h3>
+<h3 id="required-properties-21">Required Properties</h3>
 <ul>
 <li><code>pricingGroupId</code> - limits results to discounts in a particular pricing group</li>
 <li>or <code>discountId</code> - limits results to a specific discount</li>
@@ -3825,7 +4000,7 @@ facilities. A strategy with no assignment that the key can see is still returned
 list. An unassigned strategy also has an empty list.</p>
 <p>With <code>pricingGroupId</code>, the search returns the strategies assigned to that pricing group. Each strategy lists all its
 assignments that the key can see, not only that pricing group.</p>
-<h3 id="required-properties-19">Required Properties</h3>
+<h3 id="required-properties-22">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending none, or more than one, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>organizationId</code> - returns every strategy of the organization, assigned or not. An API key with access to some
@@ -3892,7 +4067,10 @@ strategy's organization can use it</li>
 }
 </code></pre>
 <p>Search for value-pricing strategies by strategy id, facility id, or organization id. Exactly one <code>where</code> field must be specified.</p>
-<p>A value-pricing strategy defines tier increases (good / better / best) relative to a base rate, but does not itself store one. Per-tier effective rates are computed client-side from each pricing group's <code>webRate</code> and the tier's <code>increaseType</code> plus its type-specific amount:</p>
+<p>A value-pricing strategy defines how much more the Better (<code>MEDIUM</code>) and Best (<code>HIGHEST</code>) tiers cost than Good
+(<code>LOWEST</code>), which is sold at the pricing group's <code>webRate</code>. <code>tierWebRates</code> on
+<a href="#pricing-group-search">Pricing Group Search</a> returns the resulting prices, so you do not have to calculate them.</p>
+<p>Cubby calculates the price of a tier from its <code>increaseType</code>:</p>
 <ul>
 <li><code>AMOUNT</code>: effective rate = <code>webRate + increaseAmount</code> (where both are in cents)</li>
 <li><code>PERCENTAGE</code>: effective rate = <code>webRate * (1 + increasePercentage / 100)</code></li>
@@ -3904,9 +4082,11 @@ strategy's organization can use it</li>
 <li><code>HIGHEST</code>: if the rounded rate is less than the <code>MEDIUM</code> rate + 100, the rate is the <code>MEDIUM</code> rate + 100. This also applies when the strategy gives <code>HIGHEST</code> a smaller increase than <code>MEDIUM</code>.</li>
 </ul>
 <p>For example, at a <code>webRate</code> of 1600 with increases of 10% and 15%, both tiers round to 1800, so <code>MEDIUM</code> is 1800 and <code>HIGHEST</code> is 1900.</p>
-<p><code>tierWebRates</code> on <a href="#pricing-group-search">Pricing Group Search</a> returns these rates, so you do not have to calculate them.</p>
+<p>A tier with an explicit price, set with <a href="#pricing-groups-set-tier-prices">Pricing Groups Set Tier Prices</a> or in the
+Cubby app, is sold at that price instead. It does not change the price of the other tier: with increases of 10% and 20%
+at a <code>webRate</code> of 11000, an explicit Better price of 14000 leaves Best at 13200.</p>
 <p>Each non-<code>LOWEST</code> tier carries exactly one of <code>increaseAmount</code> or <code>increasePercentage</code>, matching its <code>increaseType</code>. The <code>LOWEST</code> tier never carries <code>increaseType</code>, <code>increaseAmount</code>, or <code>increasePercentage</code> — by definition it has no increase.</p>
-<h3 id="required-properties-20">Required Properties</h3>
+<h3 id="required-properties-23">Required Properties</h3>
 <ul>
 <li><code>valuePricingStrategyId</code> — returns the strategy with this id</li>
 <li>or <code>facilityId</code> — returns the distinct set of strategies assigned to any pricing group in the facility</li>
@@ -4011,7 +4191,7 @@ strategy's organization can use it</li>
        
 </code></pre>
 <p>Search for customers</p>
-<h3 id="required-properties-21">Required Properties</h3>
+<h3 id="required-properties-24">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending none, or more than one, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>customerId</code> - limits results to a specific customer</li>
@@ -4131,7 +4311,7 @@ whose channel is currently suppressed lifts that suppression, and the channel re
 }
 </code></pre>
 <p>Updates customer information.  Only the fields that are to be updated need to be included in the request.</p>
-<h3 id="required-properties-22">Required Properties</h3>
+<h3 id="required-properties-25">Required Properties</h3>
 <ul>
 <li><code>customerId</code> - the ID of the tenant to update</li>
 </ul>
@@ -4233,7 +4413,7 @@ customer's current state from <code>POST /v1/customers/search</code> first if th
 }
 </code></pre>
 <p>Search for leads by facility</p>
-<h3 id="required-properties-23">Required Properties</h3>
+<h3 id="required-properties-26">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending none, or more than one, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>organizationId</code> - limits results to leads in a particular organization</li>
@@ -4250,7 +4430,7 @@ customer's current state from <code>POST /v1/customers/search</code> first if th
 <li><code>expansions</code> - an array of strings which can be used to include additional data in the response; supported for this
 endpoint are <code>facility</code>, <code>unit</code>, <code>pricingGroup</code> and <code>customer</code></li>
 </ul>
-<h3 id="response-parameters-7">Response Parameters</h3>
+<h3 id="response-parameters-8">Response Parameters</h3>
 <ul>
 <li><code>leadId</code> - the ID of the lead</li>
 <li><code>createdAt</code> - the date and time the lead was created, as an ISO-8601 UTC timestamp (e.g. <code>2024-03-01T12:00:00.000000Z</code>)</li>
@@ -4389,7 +4569,7 @@ to a customer of the organization in <code>organizationId</code>; a customer of 
 <code>customerId</code> echoes the request when one was supplied, and is the id of the newly created customer when the
 lead was created from a <code>customer</code> object — keep it to reuse that customer on a later call instead of
 re-finding them with <a href="#customers-search">Customers Search</a>.</p>
-<h3 id="required-properties-24">Required Properties</h3>
+<h3 id="required-properties-27">Required Properties</h3>
 <ul>
 <li><code>organizationId</code> - the ID of the organization the lead belongs to.  At least one of <code>organizationId</code> or <code>facilityId</code> must be provided</li>
 <li><code>facilityId</code> - the ID of the facility the lead is interested in.  Can be used instead of <code>organizationId</code> for facility-level API access.  At least one of <code>organizationId</code> or <code>facilityId</code> must be provided</li>
@@ -4455,6 +4635,9 @@ re-finding them with <a href="#customers-search">Customers Search</a>.</p>
     <span class="hljs-attr">&quot;utmTerm&quot;</span>: <span class="hljs-string">&quot;storage units boise&quot;</span>,
     <span class="hljs-attr">&quot;utmContent&quot;</span>: <span class="hljs-string">&quot;ad-variant-b&quot;</span>,
     <span class="hljs-attr">&quot;gclid&quot;</span>: <span class="hljs-string">&quot;Cj0KCQiA...&quot;</span>,
+    <span class="hljs-attr">&quot;gbraid&quot;</span>: <span class="hljs-string">&quot;0AAAAAD...&quot;</span>,
+    <span class="hljs-attr">&quot;wbraid&quot;</span>: <span class="hljs-string">&quot;CjkKEQiA...&quot;</span>,
+    <span class="hljs-attr">&quot;msclkid&quot;</span>: <span class="hljs-string">&quot;a1b2c3d4e5f6...&quot;</span>,
     <span class="hljs-attr">&quot;referrer&quot;</span>: <span class="hljs-string">&quot;https://www.google.com/&quot;</span>,
     <span class="hljs-attr">&quot;landingPage&quot;</span>: <span class="hljs-string">&quot;https://www.example-storage.com/boise?utm_source=google&amp;utm_medium=cpc&quot;</span>,
     <span class="hljs-attr">&quot;gaMeasurementId&quot;</span>: <span class="hljs-string">&quot;G-ABC123XYZ&quot;</span>,
@@ -4517,7 +4700,8 @@ Join them to your Google Analytics BigQuery export, which has the rest of the vi
 <ul>
 <li><code>utmSource</code>, <code>utmMedium</code>, <code>utmCampaign</code>, <code>utmTerm</code>, <code>utmContent</code> - the UTM parameters of the landing page</li>
 <li><code>gclid</code>, <code>gbraid</code>, <code>wbraid</code> - the Google Ads click ID of the landing page. Google adds <code>gbraid</code> or <code>wbraid</code>
-instead of <code>gclid</code> for some iOS traffic</li>
+instead of <code>gclid</code> for some iOS traffic.
+Send each under its own name, not as <code>gclid</code>: any one of the three marks the visit as a Google Ads click</li>
 <li><code>msclkid</code> - the Microsoft Ads click ID of the landing page</li>
 <li><code>referrer</code> - the address of the page that sent the visitor to your site. For a visitor from an Android app, the
 <code>android-app://</code> address the browser reports</li>
@@ -4547,7 +4731,7 @@ it when the visitor submits the form or checks out</li>
 <p>Updates an existing lead. Only the fields to change need to be included: an omitted field is left unchanged, while an explicit <code>null</code> clears the value (where the field is clearable). The same validation rules as <code>leads/create</code> apply to the resulting lead, with one exception: when the lead holds a discount code whose discount has been deleted, deactivated or unassigned from the lead's pricing group, or is outside its dates, the update removes the code and that discount from the lead instead of rejecting the request, even when <code>discounts</code> lists it. When the discount was given a different code, the lead keeps it under the new code if <code>discounts</code> lists it, and loses it otherwise.</p>
 <p>A lead that is already a reservation can be updated here, and its fields follow the same rules staff see in the Cubby app: a reservation keeps requiring a <code>pricingGroupId</code> and a <code>targetMoveInDate</code>, so neither can be cleared, and changing either keeps its rate quote in step. Moving a reservation to a different <code>unitId</code> or <code>pricingGroupId</code> re-checks availability the same way creating one does, so a unit another reservation already holds, or a fully booked pricing group, is rejected with a <code>400</code> unless the facility allows overbooking; restating the unit or group the reservation already holds is not a move and is always accepted.</p>
 <p>The endpoint still performs no reservation transitions. On a reservation, <code>status</code> cannot be changed — leaving <code>RESERVATION</code> cancels the hold and records a cancellation reason, which this endpoint has no field for. Sending the status the reservation already has is accepted and does nothing, so writing back a whole lead object is fine. On any lead, <code>status</code> cannot be set to <code>RESERVATION</code>, nor to <code>CONVERTED</code> — a lead becomes converted only when a lease is created for it, which is what <a href="#create-lease">Create Lease</a> and <a href="#checkout">Checkout</a> do.</p>
-<h3 id="required-properties-25">Required Properties</h3>
+<h3 id="required-properties-28">Required Properties</h3>
 <ul>
 <li><code>leadId</code> - the ID of the lead to update</li>
 </ul>
@@ -4595,7 +4779,7 @@ checkout follows the storefront's AutoPay setting, as described under <a href="#
 <li>the lead has no <code>pricingGroupId</code>. Set one with <a href="#leads-update">Leads Update</a>, then request the link again</li>
 <li>the lead's facility is not active on a storefront that has a tenant portal domain</li>
 </ul>
-<h3 id="required-properties-26">Required Properties</h3>
+<h3 id="required-properties-29">Required Properties</h3>
 <ul>
 <li><code>leadId</code> - the ID of the lead to generate a checkout link for</li>
 </ul>
@@ -4744,7 +4928,7 @@ checkout follows the storefront's AutoPay setting, as described under <a href="#
 }
 </code></pre>
 <p>Returns metadata for leases at co-managed facilities</p>
-<h3 id="required-properties-27">Required Properties</h3>
+<h3 id="required-properties-30">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending none, or more than one, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>leaseId</code> - limits results to a specific lease</li>
@@ -4767,6 +4951,8 @@ checkout follows the storefront's AutoPay setting, as described under <a href="#
 <ul>
 <li><code>createdAt</code> - the date and time the lease was created, as an ISO-8601 UTC timestamp (e.g. <code>2024-03-01T12:00:00.000000Z</code>)</li>
 <li><code>updatedAt</code> - the date and time the lease was last updated, as an ISO-8601 UTC timestamp (e.g. <code>2024-03-01T12:00:00.000000Z</code>)</li>
+<li><code>moveOutDate</code> - the date the lease ended (YYYY-MM-DD). <code>null</code> while the lease is active; a scheduled move-out is in
+<code>scheduledMoveOut</code></li>
 <li><code>billingCycle</code> - the cycle the lease is charged on: <code>WEEKLY</code>, <code>BI_WEEKLY</code>, <code>DAYS_28</code>, <code>MONTHLY</code>, <code>QUARTERLY</code>,
 <code>BI_ANNUAL</code> or <code>ANNUAL</code>. Usually the same as the facility's <code>billingCycle</code>, but it can differ. See
 <a href="#billing-cycles">Billing Cycles</a></li>
@@ -4907,11 +5093,13 @@ $453.44 on 2024-03-15. The lease then reports <code>paidThroughDate</code> <code
 }
 </code></pre>
 <p>Returns the compliance status for leases</p>
-<h3 id="required-properties-28">Required Properties</h3>
+<p>Statuses are returned for ended leases too. The customer can act on <code>INCOMPLETE</code>, <code>SIGNATURE_NEEDED</code> or <code>REJECTED</code>
+only while the lease is active.</p>
+<h3 id="required-properties-31">Required Properties</h3>
 <ul>
 <li><code>leaseIds</code> - an array of lease IDs to get compliance status for</li>
 </ul>
-<h3 id="response-parameters-8">Response Parameters</h3>
+<h3 id="response-parameters-9">Response Parameters</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease</li>
 <li><code>documents</code> - an array of documents required for the lease to be compliant, each containing</li>
@@ -4925,11 +5113,11 @@ $453.44 on 2024-03-15. The lease then reports <code>paidThroughDate</code> <code
 </li>
 <li><code>status</code> - the status of the document, which can be one of the following:
 <ul>
-<li><code>NOT_REQUIRED</code></li>
-<li><code>INCOMPLETE</code></li>
-<li><code>PENDING_APPROVAL</code></li>
-<li><code>SIGNATURE_NEEDED</code></li>
-<li><code>REJECTED</code></li>
+<li><code>NOT_REQUIRED</code> - the lease does not need this document</li>
+<li><code>INCOMPLETE</code> - the document is required and the customer has not completed it</li>
+<li><code>PENDING_APPROVAL</code> - signed or uploaded by the customer, waiting for staff approval</li>
+<li><code>SIGNATURE_NEEDED</code> - waiting for the customer to sign</li>
+<li><code>REJECTED</code> - rejected by staff; the customer needs to provide it again</li>
 <li><code>APPROVED</code></li>
 </ul>
 </li>
@@ -4984,23 +5172,21 @@ document added by staff, each containing
 <p>Returns the dates on which a rent change can take effect for each lease.</p>
 <p>A rent change takes effect on one of the lease's billing dates. The <strong>default date</strong> is the earliest billing date that
 still leaves the facility's full notice period. A rent change can take effect on the default date or on any later
-billing date up to 12 months from today. If the lease has a scheduled move-out, no date after the move-out date is
-allowed; if the default date is after it, <code>rentChangeDates</code> is empty.
+billing date up to 12 months from today.
 While a change of the lease's billing day is pending, only the default date is allowed.</p>
 <p>The <strong>notice date</strong> follows from the date and the facility's rent change notice setting: the date minus the notice
 period, today (or tomorrow when no send remains today) for immediate notices, or <code>null</code> when the facility sends no
 notice.</p>
-<h3 id="required-properties-29">Required Properties</h3>
+<h3 id="required-properties-32">Required Properties</h3>
 <ul>
 <li><code>leaseIds</code> - an array of lease IDs to get rent change schedules for</li>
 </ul>
-<h3 id="response-parameters-9">Response Parameters</h3>
+<h3 id="response-parameters-10">Response Parameters</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease</li>
 <li><code>rentChangeDate</code> - the default date</li>
 <li><code>noticeDate</code> - the notice date for the default date</li>
-<li><code>rentChangeDates</code> - every date the rent change can take effect on, earliest first. Empty when the default date is
-after the lease's scheduled move-out. Each entry contains:
+<li><code>rentChangeDates</code> - every date the rent change can take effect on, earliest first. Each entry contains:
 <ul>
 <li><code>rentChangeDate</code> - a billing date of the lease</li>
 <li><code>noticeDate</code> - the notice date for that date</li>
@@ -5026,11 +5212,10 @@ after the lease's scheduled move-out. Each entry contains:
 </code></pre>
 <p>Schedules a rent change for each lease. A lease can have only one scheduled rent change; to change it, use
 <a href="#leases-update-rent-changes">Leases Update Rent Changes</a>. The date must be one of the lease's <code>rentChangeDates</code> from
-<a href="#leases-get-rent-change-schedules">Leases Get Rent Change Schedules</a>. A date after the lease's scheduled move-out
-fails with <code>Lease for unit &lt;unit&gt; has rent change date &lt;date&gt; after the tenant's scheduled move-out on &lt;date&gt;.</code></p>
+<a href="#leases-get-rent-change-schedules">Leases Get Rent Change Schedules</a>.</p>
 <p>The request is all or nothing: if any lease fails, nothing is scheduled, and <code>errors</code> has one message per failed
 lease.</p>
-<h3 id="required-properties-30">Required Properties</h3>
+<h3 id="required-properties-33">Required Properties</h3>
 <ul>
 <li><code>leases</code> - a non-empty array of lease rent change objects, each containing:
 <ul>
@@ -5071,7 +5256,7 @@ If the new amount is higher than the amount in the last notice, the date must be
 update fails if the replacement notice would go out after the day the rent change starts; the message names the first
 date it can move to.</p>
 <p>The request is all or nothing, with one message per failed lease.</p>
-<h3 id="required-properties-31">Required Properties</h3>
+<h3 id="required-properties-34">Required Properties</h3>
 <ul>
 <li><code>leases</code> - a non-empty array of lease rent change objects, each containing:
 <ul>
@@ -5115,7 +5300,7 @@ not provided, the date does not change.</li>
 }
 </code></pre>
 <p>Updates the alternative contacts for a lease</p>
-<h3 id="required-properties-32">Required Properties</h3>
+<h3 id="required-properties-35">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to update</li>
 <li><code>alternativeContacts</code> - an array of alternative contacts</li>
@@ -5165,7 +5350,7 @@ has but the operator no longer offers is not listed. Add or remove an upsell wit
 <p>An upsell can come with terms the customer has to sign. When such an upsell is added to a lease, its
 document is attached to the lease for signature automatically; no separate call is needed. Its status
 is reported in <code>otherDocuments</code> of <a href="#leases-get-compliances">Leases Get Compliances</a>.</p>
-<h3 id="required-properties-33">Required Properties</h3>
+<h3 id="required-properties-36">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending neither, or both, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>unitId</code> - the ID of the unit, for a new lease</li>
@@ -5244,7 +5429,7 @@ processing fees configured, the fee is added to the breakdown (as a <code>FEES</
 <code>subtotal</code>, <code>tax</code>, <code>totalBeforePayments</code>, and <code>total</code>, so <code>total</code> equals the <code>amount</code> to send to
 <a href="#make-payment">Make Payment</a> with that method to fully settle the charges. Omit <code>paymentMethodId</code> (or
 supply a non-credit method, or a facility with no fee configured) to get the fee-free charges.</p>
-<h3 id="required-properties-34">Required Properties</h3>
+<h3 id="required-properties-37">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease</li>
 </ul>
@@ -5256,7 +5441,7 @@ outstanding charges. Defaults to <code>null</code>.</li>
 and the facility has credit-card processing fees configured, the returned totals include that fee. Must
 belong to the lease's customer. Omit (or <code>null</code>) to exclude credit-card fees. Defaults to <code>null</code>.</li>
 </ul>
-<h3 id="response-parameters-10">Response Parameters</h3>
+<h3 id="response-parameters-11">Response Parameters</h3>
 <table>
 <thead>
 <tr>
@@ -5323,7 +5508,7 @@ belong to the lease's customer. Omit (or <code>null</code>) to exclude credit-ca
 </tr>
 </tbody>
 </table>
-<h3 id="error-conditions-3">Error Conditions</h3>
+<h3 id="error-conditions-5">Error Conditions</h3>
 <ul>
 <li><code>404</code> - the lease was not found</li>
 </ul>
@@ -5416,7 +5601,7 @@ taxed under the facility's retail tax rules regardless of <code>taxExempt</code>
 Prices come from
 <a href="#products-search">Products Search</a> at the time of the call and are not reserved; if a price changes before
 checkout, the checkout total will differ and the checkout is rejected.</p>
-<h3 id="required-properties-35">Required Properties</h3>
+<h3 id="required-properties-38">Required Properties</h3>
 <ul>
 <li><code>unitId</code> - the ID of the unit</li>
 <li><code>moveInDate</code> - the date the tenant is moving in</li>
@@ -5438,7 +5623,7 @@ checkout, the checkout total will differ and the checkout is rejected.</p>
 </ul>
 </li>
 </ul>
-<h3 id="error-conditions-4">Error Conditions</h3>
+<h3 id="error-conditions-6">Error Conditions</h3>
 <ul>
 <li><code>400</code> - a <code>productId</code> appears more than once in <code>products</code>; the message names the product</li>
 <li><code>400</code> - a <code>quantity</code> is not a positive integer, or the quantities across <code>products</code> add up to more than 2,000</li>
@@ -5515,7 +5700,7 @@ reservations, so offer a group only while it is above <code>0</code>.</p>
   }
 }
 </code></pre>
-<h3 id="required-properties-36">Required Properties</h3>
+<h3 id="required-properties-39">Required Properties</h3>
 <ul>
 <li><code>unitId</code> - the ID of the unit</li>
 <li><code>moveInDate</code> - the date the tenant is moving in</li>
@@ -5730,7 +5915,7 @@ full, from the Cubby app.</p>
   }
 }
 </code></pre>
-<h3 id="required-properties-37">Required Properties</h3>
+<h3 id="required-properties-40">Required Properties</h3>
 <p>All properties from <a href="#create-lease">Create Lease</a>, plus:</p>
 <ul>
 <li><code>payment</code> - payment information for the move-in charges:
@@ -5800,7 +5985,7 @@ full, from the Cubby app.</p>
 <li><code>enableAutoPay</code> - a boolean (defaults to <code>false</code>). When <code>true</code>, a successful payment saves the payment method supplied in <code>payment</code> to the customer as a reusable payment method and enrols the lease in AutoPay using it. When <code>false</code>, the payment method is charged but not saved. AutoPay is only enabled when the payment succeeds and the payment method is saved; check the <code>autoPayEnabled</code> response flag to confirm.</li>
 <li><code>sendReceiptEmail</code> - a boolean, defaults to <code>true</code>. When <code>true</code> or omitted, Cubby emails its receipt if the facility has that email turned on. Set it to <code>false</code> when you email the customer your own: Cubby then does not email its receipt for this payment, including when a direct-debit payment settles later. <code>true</code> cannot turn on an email the facility has turned off. The text message still follows the facility's settings</li>
 </ul>
-<h3 id="response-parameters-11">Response Parameters</h3>
+<h3 id="response-parameters-12">Response Parameters</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the created lease; <code>null</code> if the payment was declined</li>
 <li><code>paymentTransactionId</code> - the ID of the payment transaction. This is the same identifier that <a href="#make-payment">Make Payment</a> and <a href="#payments-search">Payments Search</a> return as <code>paymentId</code>, so a checkout result can be correlated against either of those endpoints</li>
@@ -5819,7 +6004,7 @@ full, from the Cubby app.</p>
 }
 </code></pre>
 <p>Cancels a lease which has not yet started (i.e. the move-in date is in the future)</p>
-<h3 id="required-properties-38">Required Properties</h3>
+<h3 id="required-properties-41">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to cancel</li>
 </ul>
@@ -5839,7 +6024,7 @@ full, from the Cubby app.</p>
 }
 </code></pre>
 <p>Schedules a move-out for a lease</p>
-<h3 id="required-properties-39">Required Properties</h3>
+<h3 id="required-properties-42">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to schedule the move-out for</li>
 <li><code>moveOutDate</code> - the date the tenant will move out (YYYY-MM-DD)</li>
@@ -5873,7 +6058,7 @@ one with <a href="#update-scheduled-move-out">Update Scheduled Move Out</a>.</p>
 whole move-out back unchanged is safe, and so is sending only the one field you mean to change. <code>moveOutDate</code>,
 <code>noticeGivenDate</code>, <code>moveOutReason</code> and <code>moveOutTime</code> cannot be cleared, because a scheduled move-out cannot exist
 without them — an explicit <code>null</code> for any of them is rejected with a <code>400</code>.</p>
-<h3 id="required-properties-40">Required Properties</h3>
+<h3 id="required-properties-43">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose scheduled move-out to change. A lease with no scheduled move-out is rejected
 with a <code>400</code>, and so is a lease that has already moved out</li>
@@ -5914,7 +6099,10 @@ or <code>ANYTIME</code></li>
 }
 </code></pre>
 <p>Generates a payment link which can be sent to the tenant to make a payment for one or more leases</p>
-<h3 id="required-properties-41">Required Properties</h3>
+<p>Every lease must be active; a lease that has not started yet counts as active. If any lease in <code>leaseIds</code> has ended,
+the request is rejected with a <code>400</code> and an error that lists the ended leases, such as
+<code>Lease is not active: lease_GfNkzV4itfk</code>.</p>
+<h3 id="required-properties-44">Required Properties</h3>
 <ul>
 <li><code>leaseIds</code> - an array of lease IDs to include in the payment link</li>
 </ul>
@@ -5940,7 +6128,9 @@ or <code>ANYTIME</code></li>
 <p>Generates a link which can be sent to the tenant to view, manage, and sign documents for a lease. The link opens the
 customer's own document page; to list a lease's documents and download their files, use
 <a href="#get-documents">Get Documents</a>.</p>
-<h3 id="required-properties-42">Required Properties</h3>
+<p>The lease must be active; a lease that has not started yet counts as active. A lease that has ended is rejected with
+a <code>400</code> and error <code>Lease is not active.</code></p>
+<h3 id="required-properties-45">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to generate a documents link for</li>
 </ul>
@@ -5996,7 +6186,7 @@ customer's own document page; to list a lease's documents and download their fil
 customer's signature. The images of the customer's ID (front and back) belong to the customer rather than the lease
 and are not listed. To send the customer a link where they can view and sign their documents, use
 <a href="#get-documents-link">Get Documents Link</a>.</p>
-<h3 id="required-properties-43">Required Properties</h3>
+<h3 id="required-properties-46">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease</li>
 </ul>
@@ -6129,7 +6319,7 @@ the file straight away, and keep the file, not the link.</li>
 </code></pre>
 <p>Makes a payment for a lease, using either a saved payment method or a card or bank account tokenized for this payment only. If the amount paid is more than the amount due, the overpayment will be transferred to the prepaid balance of the lease.</p>
 <p>When a saved payment method is a credit card and the facility has credit-card processing fees configured in its payment settings, the fee is deducted from <code>amount</code> — the card is charged exactly <code>amount</code>, and the remainder is applied to the lease. To fully settle a balance in this case, charge the fee-inclusive <code>total</code> returned by <a href="#preview-charges">Preview Charges</a> for the same <code>paymentMethodId</code>. Facilities without credit-card fees configured are unaffected.</p>
-<h3 id="required-properties-44">Required Properties</h3>
+<h3 id="required-properties-47">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to make a payment for</li>
 <li>exactly one of:
@@ -6144,7 +6334,7 @@ the file straight away, and keep the file, not the link.</li>
 <ul>
 <li><code>sendReceiptEmail</code> - a boolean, defaults to <code>true</code>. When <code>true</code> or omitted, Cubby emails its receipt if the facility has that email turned on. Set it to <code>false</code> when you email the customer your own: Cubby then does not email its receipt for this payment, including when a direct-debit payment settles later. <code>true</code> cannot turn on an email the facility has turned off. The text message still follows the facility's settings</li>
 </ul>
-<h3 id="response-parameters-12">Response Parameters</h3>
+<h3 id="response-parameters-13">Response Parameters</h3>
 <p>The response wraps a single <code>payment</code> object:</p>
 <ul>
 <li><code>paymentId</code> - the Cubby payment identifier. The same identifier that <a href="#checkout">Checkout</a> returns as <code>paymentTransactionId</code> and <a href="#payments-search">Payments Search</a> returns as <code>paymentId</code></li>
@@ -6218,21 +6408,21 @@ the <code>amount</code> of <a href="#make-payment">Make Payment</a>. If the paym
 the lease; waive it if it should not be owed.</p>
 <p>A request that times out may still have posted the fee. Before you retry, check the lease's charges with
 <a href="#ledger-search">Ledger Search</a>.</p>
-<h3 id="required-properties-45">Required Properties</h3>
+<h3 id="required-properties-48">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to charge</li>
 <li><code>amount</code> - the amount to charge before tax, in cents</li>
 <li><code>reason</code> - why the fee is charged, at most 255 characters</li>
 <li><code>taxCategory</code> - <code>FEE_TAXABLE</code> or <code>FEE_NON_TAXABLE</code></li>
 </ul>
-<h3 id="response-parameters-13">Response Parameters</h3>
+<h3 id="response-parameters-14">Response Parameters</h3>
 <ul>
 <li><code>amount</code> - the amount charged before tax, in cents</li>
 <li><code>tax</code> - the tax charged with it, in cents</li>
 <li><code>total</code> - <code>amount</code> plus <code>tax</code>, in cents</li>
 <li><code>totalDue</code> - the lease's <code>totalDue</code> after the charge, in cents, as <a href="#ledger-search">Ledger Search</a> reports it</li>
 </ul>
-<h3 id="error-conditions-5">Error Conditions</h3>
+<h3 id="error-conditions-7">Error Conditions</h3>
 <ul>
 <li><code>400</code> - a required property is missing, <code>amount</code> is not positive, <code>reason</code> is longer than 255 characters, or
 <code>taxCategory</code> is not <code>FEE_TAXABLE</code> or <code>FEE_NON_TAXABLE</code></li>
@@ -6255,13 +6445,13 @@ task to set up the service is created for staff if the operator turned this on f
 for signature when it has any.</p>
 <p>If <code>immediate</code> is true, the lease is charged now for the rest of the current period, prorated unless the operator
 charges the upsell in full. If <code>immediate</code> is false, the first charge is on the lease's <code>nextChargeDate</code> (<a href="#leases-search">Leases Search</a>).</p>
-<h3 id="required-properties-46">Required Properties</h3>
+<h3 id="required-properties-49">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease</li>
 <li><code>feeId</code> - the ID of an upsell, from <a href="#get-upsells">Get Upsells</a> for the lease</li>
 <li><code>immediate</code> - whether to charge for the current period now</li>
 </ul>
-<h3 id="error-conditions-6">Error Conditions</h3>
+<h3 id="error-conditions-8">Error Conditions</h3>
 <ul>
 <li><code>400</code> - the lease is not active, or the fee is not an active upsell for the lease's unit, or is already on the
 lease</li>
@@ -6284,12 +6474,12 @@ is created for staff if the operator turned this on, and its terms are withdrawn
 yet and no other fee on the lease uses them.</p>
 <p>Only upsells can be removed: recurring fees the operator applies to every lease, or that only staff add, cannot. An
 upsell the operator no longer offers can still be removed from a lease that has it.</p>
-<h3 id="required-properties-47">Required Properties</h3>
+<h3 id="required-properties-50">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease</li>
 <li><code>feeId</code> - the ID of the upsell, as in the lease's <code>recurringFee</code> expansion of <a href="#leases-search">Leases Search</a></li>
 </ul>
-<h3 id="error-conditions-7">Error Conditions</h3>
+<h3 id="error-conditions-9">Error Conditions</h3>
 <ul>
 <li><code>400</code> - the lease is not active, or the fee is not on the lease or is not an upsell</li>
 <li><code>403</code> - the API key does not hold the <a href="#manager">Manager</a> role for the lease's facility, or <code>leaseId</code> is unknown</li>
@@ -6337,7 +6527,7 @@ carries a <code>waivableAmount</code>: how much of it, before tax, can still be 
 <code>8101</code> and nothing is waived. This makes a retry safe: if a request timed out but was applied, the retry carries the
 old <code>waivableAmount</code> and is refused, so the charge is not waived twice. After an <code>8101</code>, search the ledger again
 and decide whether a waive is still needed.</p>
-<h3 id="required-properties-48">Required Properties</h3>
+<h3 id="required-properties-51">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease the charge belongs to</li>
 <li><code>bookEntryId</code> - the ID of the charge, from <a href="#ledger-search">Ledger Search</a></li>
@@ -6354,14 +6544,14 @@ cannot exceed <code>expectedWaivableAmount</code>, which is before tax, so a tax
 pre-tax amount: to waive a whole charge with its tax, omit <code>amount</code>. A rare amount that no pre-tax amount produces
 exactly is rejected with a suggested alternative</li>
 </ul>
-<h3 id="response-parameters-14">Response Parameters</h3>
+<h3 id="response-parameters-15">Response Parameters</h3>
 <ul>
 <li><code>waivedAmount</code> - the amount waived before tax, in cents</li>
 <li><code>waivedTax</code> - the tax waived with it, in cents</li>
 <li><code>totalWaived</code> - <code>waivedAmount</code> plus <code>waivedTax</code>, in cents</li>
 <li><code>totalDue</code> - the lease's <code>totalDue</code> after the waive, in cents, as <a href="#ledger-search">Ledger Search</a> reports it</li>
 </ul>
-<h3 id="error-conditions-8">Error Conditions</h3>
+<h3 id="error-conditions-10">Error Conditions</h3>
 <ul>
 <li><code>400</code> with code <code>8101</code> - the charge's waivable amount is no longer <code>expectedWaivableAmount</code></li>
 <li><code>400</code> - the charge cannot be waived, has already been waived in full, <code>amount</code> exceeds what is waivable, or
@@ -6411,18 +6601,18 @@ whose outcome you don't know, check <a href="#ledger-search">Ledger Search</a> f
 since one of them may have used your credit. After an <code>8101</code>, search the ledger again and decide whether a credit is
 still needed.</p>
 <p>The facility must have credits enabled, as new facilities do.</p>
-<h3 id="required-properties-49">Required Properties</h3>
+<h3 id="required-properties-52">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to credit</li>
 <li><code>amount</code> - the amount to add, in cents. Must be positive</li>
 <li><code>expectedCreditBalance</code> - the lease's <code>credit</code> balance, in cents, as returned by <a href="#ledger-search">Ledger Search</a></li>
 <li><code>reason</code> - why the credit is issued, at most 255 characters. Shown to staff in Cubby</li>
 </ul>
-<h3 id="response-parameters-15">Response Parameters</h3>
+<h3 id="response-parameters-16">Response Parameters</h3>
 <ul>
 <li><code>creditBalance</code> - the lease's credit balance after the credit, in cents</li>
 </ul>
-<h3 id="error-conditions-9">Error Conditions</h3>
+<h3 id="error-conditions-11">Error Conditions</h3>
 <ul>
 <li><code>400</code> with code <code>8101</code> - the lease's credit balance is no longer <code>expectedCreditBalance</code></li>
 <li><code>400</code> - <code>amount</code> is not positive, <code>reason</code> is longer than 255 characters, or credits are not enabled at the
@@ -6467,19 +6657,19 @@ balance from <a href="#ledger-search">Ledger Search</a> to see whether it was wr
 off. If a write-off of the lease is already waiting for approval, the request is rejected with error code <code>8102</code>. A
 retry of a request that timed out is therefore safe: if the first request was applied, the balance is now <code>0</code> and the
 retry gets <code>8101</code>; if it was queued, the retry gets <code>8102</code>.</p>
-<h3 id="required-properties-50">Required Properties</h3>
+<h3 id="required-properties-53">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the moved-out lease</li>
 <li><code>amount</code> - the lease's whole balance, in cents: <code>balances.totalDue</code> from <a href="#ledger-search">Ledger Search</a></li>
 <li><code>reason</code> - why the balance is written off, at most 255 characters. Shown to staff in Cubby</li>
 <li><code>bypassApproval</code> - <code>true</code> to write off the balance at once, <code>false</code> to send the request to Cubby's approval queue</li>
 </ul>
-<h3 id="response-parameters-16">Response Parameters</h3>
+<h3 id="response-parameters-17">Response Parameters</h3>
 <ul>
 <li><code>status</code> - <code>APPLIED</code> when the balance was written off, <code>PENDING_APPROVAL</code> when the request waits for approval</li>
 <li><code>amount</code> - the amount written off or waiting for approval, in cents</li>
 </ul>
-<h3 id="error-conditions-10">Error Conditions</h3>
+<h3 id="error-conditions-12">Error Conditions</h3>
 <ul>
 <li><code>400</code> with code <code>8101</code> - the lease's balance is no longer <code>amount</code></li>
 <li><code>400</code> with code <code>8102</code> - a write-off of the lease is already waiting for approval</li>
@@ -6518,7 +6708,8 @@ retry gets <code>8101</code>; if it was queued, the retry gets <code>8102</code>
 }
 </code></pre>
 <p>Refunds the whole prepaid balance of a moved-out lease by check: money the customer paid that no charge has used.
-A lease that is still active cannot be refunded this way, and only the whole prepaid balance can be refunded.</p>
+A lease that is still active cannot be refunded this way, and only the whole prepaid balance can be refunded. To
+return a payment to the way it was paid, use <a href="#refund-payment">Refund Payment</a> instead.</p>
 <p>With <code>bypassApproval</code> <code>true</code>, you have already issued the check: send its <code>checkNumber</code>, and Cubby takes the amount
 off the lease at once and records an approved balance refund request with your <code>reason</code> and the check number. With
 <code>false</code>, the request waits in Cubby's approval queue, and staff enter the check number when they approve it.</p>
@@ -6530,7 +6721,7 @@ off the lease at once and records an approved balance refund request with your <
 <p>If the prepaid balance has changed since you read it, the request is rejected with error code <code>8101</code> and nothing is
 refunded. If a balance refund of the lease is already waiting for approval, the request is rejected with error code
 <code>8102</code>.</p>
-<h3 id="required-properties-51">Required Properties</h3>
+<h3 id="required-properties-54">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the moved-out lease</li>
 <li><code>amount</code> - the lease's whole prepaid balance, in cents: <code>prepaidBalance</code> from <a href="#leases-search">Leases Search</a></li>
@@ -6543,12 +6734,12 @@ refunded. If a balance refund of the lease is already waiting for approval, the 
 <code>true</code>, and ignored when it is <code>false</code></li>
 <li><code>address</code> - where the check is mailed. Shown to staff in Cubby</li>
 </ul>
-<h3 id="response-parameters-17">Response Parameters</h3>
+<h3 id="response-parameters-18">Response Parameters</h3>
 <ul>
 <li><code>status</code> - <code>APPLIED</code> when the balance was refunded, <code>PENDING_APPROVAL</code> when the request waits for approval</li>
 <li><code>amount</code> - the amount refunded or waiting for approval, in cents</li>
 </ul>
-<h3 id="error-conditions-11">Error Conditions</h3>
+<h3 id="error-conditions-13">Error Conditions</h3>
 <ul>
 <li><code>400</code> with code <code>8101</code> - the lease's prepaid balance is no longer <code>amount</code></li>
 <li><code>400</code> with code <code>8102</code> - a balance refund of the lease is already waiting for approval</li>
@@ -6567,7 +6758,7 @@ than 255 characters</li>
 }
 </code></pre>
 <p>Enables AutoPay for a lease using a saved payment method.  With AutoPay enabled, the tenant will be automatically charged for the amount due on the next charge date of the lease, and on subsequent charge dates until AutoPay is disabled.</p>
-<h3 id="required-properties-52">Required Properties</h3>
+<h3 id="required-properties-55">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to enable AutoPay for</li>
 <li><code>paymentMethodId</code> - the ID of the payment method to use for AutoPay. It must belong to the customer on the lease
@@ -6631,7 +6822,7 @@ requirement, so the tenant can manage AutoPay again.</p>
 <p>Search for saved payment methods by customer. Every saved method is returned, including methods held at a
 payment provider the customer's facilities no longer use — read <code>paymentServiceProvider</code> to tell them apart, and
 only charge a method at a facility running on the same provider.</p>
-<h3 id="required-properties-53">Required Properties</h3>
+<h3 id="required-properties-56">Required Properties</h3>
 <ul>
 <li><code>customerId</code> - the ID of the customer</li>
 </ul>
@@ -6847,7 +7038,7 @@ stored in Cubby through <a href="#make-payment">Make Payment</a>.</p>
 <p>Creates a new payment method for a customer using a token generated by the payment gateway.</p>
 <p>The caller must ensure the payment method has been successfully validated and authorized by the payment gateway before submission.
 Unvalidated payment methods may be rejected by the payment gateway when used for a transaction.</p>
-<h3 id="required-properties-54">Required Properties</h3>
+<h3 id="required-properties-57">Required Properties</h3>
 <ul>
 <li><code>methodType</code> - the type of payment method, which can be <code>CREDIT_CARD</code>, <code>ACH</code> or <code>ACSS</code></li>
 <li><code>token</code> - the token generated by the payment gateway</li>
@@ -6910,8 +7101,11 @@ Unvalidated payment methods may be rejected by the payment gateway when used for
 <li><code>cardFundingType</code> - when <code>methodType</code> is <code>CREDIT_CARD</code>, how the card is funded, which can be <code>CREDIT</code>, <code>DEBIT</code>, <code>PREPAID</code> or <code>UNKNOWN</code>. Send the funding type your payment gateway reports for the card. When omitted, the card is saved as <code>UNKNOWN</code>. Credit-card processing fees are charged only on cards saved as <code>CREDIT</code>, so a card saved without a funding type is not charged the fee, even at a facility that has processing fees configured.</li>
 <li><code>facilityId</code> - the facility the customer will use the payment method at. On a Stripe facility, the card check
 the bank sees when the card is saved, a $0 authorization, then shows the facility's name instead of Cubby's.
-The facility must belong to the customer's organization. A card saved without <code>facilityId</code> can still be charged
-at any of the customer's facilities. Bank accounts (<code>ACH</code>, <code>ACSS</code>) are not affected by this property.</li>
+Cubby also uses it to attribute the payment provider's fees for saving the method to that facility, so a client
+that is invoiced per facility must send it. The facility must belong to the customer's organization, and the API
+key must hold the permission to manage payment methods at that facility; otherwise the request is rejected with a
+<code>403</code> and nothing is sent to the payment gateway. A card saved without <code>facilityId</code> can still be charged at any of
+the customer's facilities. Bank accounts (<code>ACH</code>, <code>ACSS</code>) are always verified under Cubby's name.</li>
 </ul>
 <h3 id="delete-payment-method">Delete Payment Method</h3>
 <p><code>POST /v1/payment-methods/delete</code></p>
@@ -6933,7 +7127,7 @@ at any of the customer's facilities. Bank accounts (<code>ACH</code>, <code>ACSS
 <p>A lease whose AutoPay is required by the facility keeps its payment method: deleting it is rejected with a <code>400</code>
 and the error <code>Set another card for AutoPay first</code>. Enroll the lease with another payment method through
 <a href="#enable-autopay">Enable AutoPay</a> first.</p>
-<h3 id="required-properties-55">Required Properties</h3>
+<h3 id="required-properties-58">Required Properties</h3>
 <ul>
 <li><code>paymentMethodId</code> - the ID of the payment method to delete</li>
 </ul>
@@ -6999,11 +7193,11 @@ website. <code>CUBBY_ONLY</code> means the operator sells it through Cubby only,
 Products Search returns every product either way, and Get Move-In Charges and Checkout do not check it:
 filtering is the integrator's decision. It is <code>null</code> when the organization does not use channel
 availability.</p>
-<h3 id="required-properties-56">Required Properties</h3>
+<h3 id="required-properties-59">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - limits results to the products sold at a particular facility. Omitting it, or naming a facility the key cannot access, is rejected with a <code>403</code>.</li>
 </ul>
-<h3 id="response-parameters-18">Response Parameters</h3>
+<h3 id="response-parameters-19">Response Parameters</h3>
 <ul>
 <li><code>productId</code> - the ID of the product</li>
 <li><code>name</code> - the product name</li>
@@ -7038,7 +7232,7 @@ availability.</p>
   <span class="hljs-attr">&quot;data&quot;</span>: {
     <span class="hljs-attr">&quot;ledgers&quot;</span>: [
       {
-        <span class="hljs-attr">&quot;leaseId&quot;</span>: <span class="hljs-string">&quot;lease_NpZ1BGBoWrS&quot;</span>,
+        <span class="hljs-attr">&quot;leaseId&quot;</span>: <span class="hljs-string">&quot;lease_V4w64pjUwVK&quot;</span>,
         <span class="hljs-attr">&quot;balances&quot;</span>: {
           <span class="hljs-attr">&quot;totalDue&quot;</span>: <span class="hljs-number">1500</span>,
           <span class="hljs-attr">&quot;deposit&quot;</span>: <span class="hljs-number">20000</span>,
@@ -7060,7 +7254,7 @@ availability.</p>
             }
           },
           {
-            <span class="hljs-attr">&quot;bookEntryId&quot;</span>: <span class="hljs-string">&quot;be_JfNkzV4itfk&quot;</span>,
+            <span class="hljs-attr">&quot;bookEntryId&quot;</span>: <span class="hljs-string">&quot;be_Q7wLr3TzXbd&quot;</span>,
             <span class="hljs-attr">&quot;type&quot;</span>: <span class="hljs-string">&quot;CHARGE&quot;</span>,
             <span class="hljs-attr">&quot;entryTime&quot;</span>: <span class="hljs-string">&quot;2024-08-26T07:30:50.689691&quot;</span>,
             <span class="hljs-attr">&quot;amount&quot;</span>: <span class="hljs-number">20000</span>,
@@ -7072,7 +7266,7 @@ availability.</p>
             }
           },
           {
-            <span class="hljs-attr">&quot;bookEntryId&quot;</span>: <span class="hljs-string">&quot;be_JfNkzV4itfk&quot;</span>,
+            <span class="hljs-attr">&quot;bookEntryId&quot;</span>: <span class="hljs-string">&quot;be_M2hVc8KpNsy&quot;</span>,
             <span class="hljs-attr">&quot;type&quot;</span>: <span class="hljs-string">&quot;CHARGE&quot;</span>,
             <span class="hljs-attr">&quot;entryTime&quot;</span>: <span class="hljs-string">&quot;2024-08-26T07:30:50.689691&quot;</span>,
             <span class="hljs-attr">&quot;amount&quot;</span>: <span class="hljs-number">10000</span>,
@@ -7080,13 +7274,13 @@ availability.</p>
             <span class="hljs-attr">&quot;paymentTime&quot;</span>: <span class="hljs-string">&quot;2024-08-26T07:30:50.826992&quot;</span>,
             <span class="hljs-attr">&quot;details&quot;</span>: {
               <span class="hljs-attr">&quot;category&quot;</span>: <span class="hljs-string">&quot;RENT&quot;</span>,
-              <span class="hljs-attr">&quot;accruesOn&quot;</span>: <span class="hljs-string">&quot;2024-01-01&quot;</span>
-              <span class="hljs-string">&quot;accruesThrough&quot;</span>: <span class="hljs-string">&quot;2024-01-31&quot;</span>,
+              <span class="hljs-attr">&quot;accruesOn&quot;</span>: <span class="hljs-string">&quot;2024-01-01&quot;</span>,
+              <span class="hljs-attr">&quot;accruesThrough&quot;</span>: <span class="hljs-string">&quot;2024-01-31&quot;</span>,
               <span class="hljs-attr">&quot;waive&quot;</span>: <span class="hljs-literal">false</span>
             }
           },
           {
-            <span class="hljs-attr">&quot;bookEntryId&quot;</span>: <span class="hljs-string">&quot;be_JfNkzV4itfk&quot;</span>,
+            <span class="hljs-attr">&quot;bookEntryId&quot;</span>: <span class="hljs-string">&quot;be_T9dGx4RjWqa&quot;</span>,
             <span class="hljs-attr">&quot;type&quot;</span>: <span class="hljs-string">&quot;CHARGE&quot;</span>,
             <span class="hljs-attr">&quot;entryTime&quot;</span>: <span class="hljs-string">&quot;2024-08-26T07:30:50.689691&quot;</span>,
             <span class="hljs-attr">&quot;amount&quot;</span>: <span class="hljs-number">450</span>,
@@ -7101,7 +7295,7 @@ availability.</p>
             }
           },
           {
-            <span class="hljs-attr">&quot;bookEntryId&quot;</span>: <span class="hljs-string">&quot;be_JfNkzV4itfk&quot;</span>,
+            <span class="hljs-attr">&quot;bookEntryId&quot;</span>: <span class="hljs-string">&quot;be_H5nBz6FmPvt&quot;</span>,
             <span class="hljs-attr">&quot;type&quot;</span>: <span class="hljs-string">&quot;CHARGE&quot;</span>,
             <span class="hljs-attr">&quot;entryTime&quot;</span>: <span class="hljs-string">&quot;2024-08-26T07:30:50.689691&quot;</span>,
             <span class="hljs-attr">&quot;amount&quot;</span>: <span class="hljs-number">50</span>,
@@ -7116,7 +7310,7 @@ availability.</p>
             }
           },
           {
-            <span class="hljs-attr">&quot;bookEntryId&quot;</span>: <span class="hljs-string">&quot;be_JfNkzV4itfk&quot;</span>,
+            <span class="hljs-attr">&quot;bookEntryId&quot;</span>: <span class="hljs-string">&quot;be_W3kSj7CyLrg&quot;</span>,
             <span class="hljs-attr">&quot;type&quot;</span>: <span class="hljs-string">&quot;PAYMENT&quot;</span>,
             <span class="hljs-attr">&quot;entryTime&quot;</span>: <span class="hljs-string">&quot;2024-08-26T07:30:50.826992&quot;</span>,
             <span class="hljs-attr">&quot;amount&quot;</span>: <span class="hljs-number">-33000</span>,
@@ -7125,7 +7319,7 @@ availability.</p>
             }
           },
           {
-            <span class="hljs-attr">&quot;bookEntryId&quot;</span>: <span class="hljs-string">&quot;be_JfNkzV4itfk&quot;</span>,
+            <span class="hljs-attr">&quot;bookEntryId&quot;</span>: <span class="hljs-string">&quot;be_D8pXq2VhTnc&quot;</span>,
             <span class="hljs-attr">&quot;type&quot;</span>: <span class="hljs-string">&quot;CHARGE&quot;</span>,
             <span class="hljs-attr">&quot;entryTime&quot;</span>: <span class="hljs-string">&quot;2024-08-26T07:30:51.983019&quot;</span>,
             <span class="hljs-attr">&quot;amount&quot;</span>: <span class="hljs-number">30000</span>,
@@ -7137,7 +7331,7 @@ availability.</p>
             }
           },
           {
-            <span class="hljs-attr">&quot;bookEntryId&quot;</span>: <span class="hljs-string">&quot;be_JfNkzV4itfk&quot;</span>,
+            <span class="hljs-attr">&quot;bookEntryId&quot;</span>: <span class="hljs-string">&quot;be_Z4rMf9GbKws&quot;</span>,
             <span class="hljs-attr">&quot;type&quot;</span>: <span class="hljs-string">&quot;PAYMENT&quot;</span>,
             <span class="hljs-attr">&quot;entryTime&quot;</span>: <span class="hljs-string">&quot;2024-08-26T07:30:51.983019&quot;</span>,
             <span class="hljs-attr">&quot;amount&quot;</span>: <span class="hljs-number">-30000</span>,
@@ -7146,7 +7340,7 @@ availability.</p>
             }
           },
           {
-            <span class="hljs-attr">&quot;bookEntryId&quot;</span>: <span class="hljs-string">&quot;be_JfNkzV4itfk&quot;</span>,
+            <span class="hljs-attr">&quot;bookEntryId&quot;</span>: <span class="hljs-string">&quot;be_N6tJy5HdQxv&quot;</span>,
             <span class="hljs-attr">&quot;type&quot;</span>: <span class="hljs-string">&quot;CHARGE&quot;</span>,
             <span class="hljs-attr">&quot;entryTime&quot;</span>: <span class="hljs-string">&quot;2024-08-26T07:30:52.327646&quot;</span>,
             <span class="hljs-attr">&quot;amount&quot;</span>: <span class="hljs-number">1500</span>,
@@ -7158,7 +7352,7 @@ availability.</p>
             }
           },
           {
-            <span class="hljs-attr">&quot;bookEntryId&quot;</span>: <span class="hljs-string">&quot;be_JfNkzV4itfk&quot;</span>,
+            <span class="hljs-attr">&quot;bookEntryId&quot;</span>: <span class="hljs-string">&quot;be_C2vPk8LzRmf&quot;</span>,
             <span class="hljs-attr">&quot;type&quot;</span>: <span class="hljs-string">&quot;PAYMENT&quot;</span>,
             <span class="hljs-attr">&quot;entryTime&quot;</span>: <span class="hljs-string">&quot;2024-08-26T07:30:52.431402&quot;</span>,
             <span class="hljs-attr">&quot;amount&quot;</span>: <span class="hljs-number">30000</span>,
@@ -7167,7 +7361,7 @@ availability.</p>
             }
           },
           {
-            <span class="hljs-attr">&quot;bookEntryId&quot;</span>: <span class="hljs-string">&quot;be_JfNkzV4itfk&quot;</span>,
+            <span class="hljs-attr">&quot;bookEntryId&quot;</span>: <span class="hljs-string">&quot;be_X7gWn3BqSjh&quot;</span>,
             <span class="hljs-attr">&quot;type&quot;</span>: <span class="hljs-string">&quot;PAYMENT&quot;</span>,
             <span class="hljs-attr">&quot;entryTime&quot;</span>: <span class="hljs-string">&quot;2024-08-26T07:30:52.43866&quot;</span>,
             <span class="hljs-attr">&quot;amount&quot;</span>: <span class="hljs-number">-30000</span>,
@@ -7198,15 +7392,15 @@ availability.</p>
               <span class="hljs-attr">&quot;description&quot;</span>: <span class="hljs-string">&quot;Test fee&quot;</span>,
               <span class="hljs-attr">&quot;waive&quot;</span>: <span class="hljs-literal">true</span>
             }
-          }    
+          }
         ]
       }
     ]
   }
 }
 </code></pre>
-<p>Loads all Account Receivable activity for ledger linked to a <code>lease</code>.</p>
-<h3 id="required-properties-57">Required Properties</h3>
+<p>Returns the ledger of a lease, or of every lease at a facility: what the customer was charged, paid and was credited.</p>
+<h3 id="required-properties-60">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending neither, or both, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to retrieve the ledger for</li>
@@ -7230,9 +7424,12 @@ availability.</p>
 <li><code>bookEntryId</code> - the ID of the book entry</li>
 <li><code>type</code> - the type of the entry, which can be <code>CHARGE</code>, <code>PAYMENT</code>, <code>TRANSFER</code>, or <code>WRITE_OFF</code></li>
 <li><code>entryTime</code> - the date and time the entry was made</li>
-<li><code>amount</code> - the amount of the entry in cents</li>
-<li><code>amountPaid</code> - the amount of the entry which has been paid in cents</li>
-<li><code>paymentTime</code> - the date and time the charge was fully paid, if applicable</li>
+<li><code>amount</code> - the amount of the entry in cents: positive when it adds to what the customer owes, such as a charge or
+a refunded payment, and negative when it reduces it, such as a payment, a discount or a waive</li>
+<li><code>amountPaid</code> - on <code>CHARGE</code> and <code>TRANSFER</code> entries: how much of the entry has been paid, in cents. A <code>PAYMENT</code> entry that
+refunds a balance, such as prepaid money, can have it too. Omitted when Cubby cannot match the lease's payments to its
+charges</li>
+<li><code>paymentTime</code> - the date and time an entry with <code>amountPaid</code> was fully paid. Omitted until then</li>
 <li><code>waivableAmount</code> - only with the <code>waivableAmounts</code> expansion, on <code>CHARGE</code> entries: how much of the charge, before
 tax, can still be waived, in cents. <code>0</code> for a charge that cannot be waived or has been waived in full. Send it as
 <code>expectedWaivableAmount</code> to <a href="#waive-charge">Waive Charge</a></li>
@@ -7241,7 +7438,9 @@ tax, can still be waived, in cents. <code>0</code> for a charge that cannot be w
 <li>for <code>CHARGE</code> entries:
 <ul>
 <li><code>category</code> - the category of the charge, which can be <code>RENT</code>, <code>COVERAGE</code>, <code>FEE</code>, <code>RETAIL_SALE</code>, <code>DISCOUNT</code>, <code>TAX_STATE</code>, <code>TAX_LOCAL</code>, <code>DAMAGE</code>, <code>AUCTION</code>, <code>PREPAID</code>, <code>CREDIT</code>, <code>DEPOSIT</code> or <code>UNKNOWN</code></li>
-<li><code>accruesOn</code> - the date the charge accrues from</li>
+<li><code>accruesOn</code> - the first day of the period the charge covers</li>
+<li><code>accruesThrough</code> - the last day of the period the charge covers</li>
+<li><code>coverageLevelId</code> - for <code>COVERAGE</code> charges, the ID of the coverage level</li>
 <li><code>description</code> - a description of the charge</li>
 <li><code>waive</code> - a boolean indicating if the charge is a waive</li>
 </ul>
@@ -7292,13 +7491,13 @@ tax, can still be waived, in cents. <code>0</code> for a charge that cannot be w
 }
 </code></pre>
 <p>Sets the private policy number and expiration date of a lease, replacing any already set.</p>
-<h3 id="required-properties-58">Required Properties</h3>
+<h3 id="required-properties-61">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to set the private policy info for</li>
 <li><code>policyNumber</code> - the policy number for the private coverage policy</li>
 <li><code>expirationDate</code> - the expiration date for the private coverage policy</li>
 </ul>
-<h3 id="error-conditions-12">Error Conditions</h3>
+<h3 id="error-conditions-14">Error Conditions</h3>
 <ul>
 <li><code>expirationDate</code> must not be in the past</li>
 </ul>
@@ -7333,11 +7532,11 @@ Content-Disposition: attachment; filename=&quot;private_policy.pdf&quot;
 </blockquote>
 <p>The private policy document as a binary stream, with the file's own <code>Content-Type</code>, such as <code>application/pdf</code> or
 <code>image/png</code>.</p>
-<h3 id="required-properties-59">Required Properties</h3>
+<h3 id="required-properties-62">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose private policy document to download</li>
 </ul>
-<h3 id="error-conditions-13">Error Conditions</h3>
+<h3 id="error-conditions-15">Error Conditions</h3>
 <ul>
 <li>The lease must not be on a coverage plan</li>
 <li>The lease must have a private policy document</li>
@@ -7352,11 +7551,11 @@ Content-Disposition: attachment; filename=&quot;private_policy.pdf&quot;
 }
 </code></pre>
 <p>Approves the lease's private policy document, as approving it in Cubby does. The lease's coverage is unchanged.</p>
-<h3 id="required-properties-60">Required Properties</h3>
+<h3 id="required-properties-63">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose private policy document to approve</li>
 </ul>
-<h3 id="error-conditions-14">Error Conditions</h3>
+<h3 id="error-conditions-16">Error Conditions</h3>
 <ul>
 <li>The lease must not be on a coverage plan</li>
 <li>The lease must have a private policy document</li>
@@ -7372,11 +7571,11 @@ Content-Disposition: attachment; filename=&quot;private_policy.pdf&quot;
 </code></pre>
 <p>Rejects the lease's private policy document, as rejecting it in Cubby does. The document, policy number and
 expiration date stay on the lease, and its coverage is unchanged.</p>
-<h3 id="required-properties-61">Required Properties</h3>
+<h3 id="required-properties-64">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose private policy document to reject</li>
 </ul>
-<h3 id="error-conditions-15">Error Conditions</h3>
+<h3 id="error-conditions-17">Error Conditions</h3>
 <ul>
 <li>The lease must not be on a coverage plan</li>
 <li>The lease must have a private policy document</li>
@@ -7438,7 +7637,7 @@ across all of the facility's pricing groups.</p>
 <p>Each coverage level belongs to a coverage program, identified by <code>coverageProgramId</code>. Request the
 <code>coverageProgram</code> expansion to also receive the program object(s) — returned as the <code>coveragePrograms</code>
 array — which carry the program-wide <code>coverageOptions</code>.</p>
-<h3 id="required-properties-62">Required Properties</h3>
+<h3 id="required-properties-65">Required Properties</h3>
 <p>One of the following must be provided. Sending neither is rejected with a <code>403</code>. When both are sent, <code>pricingGroupId</code>
 is used.</p>
 <ul>
@@ -7456,7 +7655,7 @@ is used.</p>
 <li><code>expansions</code> - an array of strings which can be used to include additional data in the response; the only supported
 value for this endpoint is <code>coverageProgram</code></li>
 </ul>
-<h3 id="response-parameters-19">Response Parameters</h3>
+<h3 id="response-parameters-20">Response Parameters</h3>
 <ul>
 <li><code>coverageProgramId</code> - the ID of the coverage program this level belongs to; use it to associate a level with an
 entry in the <code>coveragePrograms</code> expansion</li>
@@ -7520,7 +7719,7 @@ Join each level to its program via <code>coverageProgramId</code>. Each program 
   }
 }
 </code></pre>
-<h3 id="required-properties-63">Required Properties</h3>
+<h3 id="required-properties-66">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending neither, or both, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>facilityId</code> - limits results to policies in a particular facility</li>
@@ -7566,7 +7765,7 @@ account.</p>
 </ul>
 </li>
 </ul>
-<h3 id="error-conditions-16">Error Conditions</h3>
+<h3 id="error-conditions-18">Error Conditions</h3>
 <ul>
 <li>Only active leases can be enrolled</li>
 <li>Only leases where <code>coverageAutoenrollable</code> is <code>true</code> can be enrolled</li>
@@ -7602,7 +7801,7 @@ with the unused portion credited to the account.</p>
 <ul>
 <li><code>result</code> - <code>CHANGED</code>, <code>UNCHANGED</code> (the lease already had that coverage type) or <code>SCHEDULED</code></li>
 </ul>
-<h3 id="error-conditions-17">Error Conditions</h3>
+<h3 id="error-conditions-19">Error Conditions</h3>
 <ul>
 <li>Only active leases can be unenrolled</li>
 <li>The coverage program must allow the customer's own insurance or no coverage</li>
@@ -7620,11 +7819,11 @@ with the unused portion credited to the account.</p>
 </code></pre>
 <p>Cancels the lease's scheduled coverage change, shown as <code>coverageChange</code> in <a href="#leases-search">Leases Search</a>. The lease
 keeps its current coverage.</p>
-<h3 id="required-properties-64">Required Properties</h3>
+<h3 id="required-properties-67">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose scheduled coverage change to cancel</li>
 </ul>
-<h3 id="error-conditions-18">Error Conditions</h3>
+<h3 id="error-conditions-20">Error Conditions</h3>
 <ul>
 <li>The lease must have a scheduled coverage change</li>
 </ul>
@@ -7661,8 +7860,8 @@ keeps its current coverage.</p>
         <span class="hljs-attr">&quot;createdAt&quot;</span>: <span class="hljs-string">&quot;2024-03-01T12:00:00&quot;</span>,
         <span class="hljs-attr">&quot;amount&quot;</span>: <span class="hljs-number">1500</span>,
         <span class="hljs-attr">&quot;customerId&quot;</span>: <span class="hljs-string">&quot;cust_BqaN6zApXCH&quot;</span>,
-        <span class="hljs-attr">&quot;methodType&quot;</span>: <span class="hljs-string">&quot;CREDIT_CARD&quot;</span> | <span class="hljs-string">&quot;ACH&quot;</span> | <span class="hljs-string">&quot;ACSS&quot;</span> | <span class="hljs-string">&quot;CASH&quot;</span> | <span class="hljs-string">&quot;CASH_APP&quot;</span> | <span class="hljs-string">&quot;CHECK&quot;</span> | <span class="hljs-string">&quot;E_TRANSFER&quot;</span> | <span class="hljs-string">&quot;MONEY_ORDER&quot;</span> | <span class="hljs-string">&quot;OFFLINE_CARD&quot;</span> | <span class="hljs-string">&quot;ONLINE_BANKING&quot;</span> | <span class="hljs-string">&quot;PAYPAL&quot;</span> | <span class="hljs-string">&quot;VENMO&quot;</span> | <span class="hljs-string">&quot;ZELLE&quot;</span>
-        <span class="hljs-string">&quot;status&quot;</span>: <span class="hljs-string">&quot;SUCCEEDED&quot;</span> | <span class="hljs-string">&quot;DECLINED&quot;</span> | <span class="hljs-string">&quot;REJECTED&quot;</span> | <span class="hljs-string">&quot;FAILED&quot;</span> | <span class="hljs-string">&quot;REFUND_INITIATED&quot;</span> | <span class="hljs-string">&quot;REFUNDED&quot;</span> | <span class="hljs-string">&quot;DISPUTED&quot;</span> | <span class="hljs-string">&quot;DIRECT_DEBIT_RETURN&quot;</span> | <span class="hljs-string">&quot;PENDING&quot;</span>,
+        <span class="hljs-attr">&quot;methodType&quot;</span>: <span class="hljs-string">&quot;CREDIT_CARD&quot;</span> | <span class="hljs-string">&quot;ACH&quot;</span> | <span class="hljs-string">&quot;ACSS&quot;</span> | <span class="hljs-string">&quot;CASH&quot;</span> | <span class="hljs-string">&quot;CASH_APP&quot;</span> | <span class="hljs-string">&quot;CHECK&quot;</span> | <span class="hljs-string">&quot;E_TRANSFER&quot;</span> | <span class="hljs-string">&quot;MONEY_ORDER&quot;</span> | <span class="hljs-string">&quot;OFFLINE_CARD&quot;</span> | <span class="hljs-string">&quot;ONLINE_BANKING&quot;</span> | <span class="hljs-string">&quot;PAYPAL&quot;</span> | <span class="hljs-string">&quot;VENMO&quot;</span> | <span class="hljs-string">&quot;ZELLE&quot;</span>,
+        <span class="hljs-attr">&quot;status&quot;</span>: <span class="hljs-string">&quot;SUCCEEDED&quot;</span> | <span class="hljs-string">&quot;DECLINED&quot;</span> | <span class="hljs-string">&quot;FAILED&quot;</span> | <span class="hljs-string">&quot;REFUND_INITIATED&quot;</span> | <span class="hljs-string">&quot;REFUNDED&quot;</span> | <span class="hljs-string">&quot;DISPUTED&quot;</span> | <span class="hljs-string">&quot;DIRECT_DEBIT_RETURN&quot;</span> | <span class="hljs-string">&quot;PENDING&quot;</span>,
         <span class="hljs-attr">&quot;reason&quot;</span>: <span class="hljs-string">&quot;Insufficient funds&quot;</span>,
         <span class="hljs-attr">&quot;explanation&quot;</span>: <span class="hljs-string">&quot;The account did not have sufficient funds to cover the transaction amount.&quot;</span>
       },
@@ -7671,42 +7870,80 @@ keeps its current coverage.</p>
   }
 }
 </code></pre>
-<p>Search for payments by facility, customer, or lease</p>
+<p>Returns the payments of a facility, a customer or a lease.</p>
 <p><code>paymentId</code> is the same identifier that <a href="#checkout">Checkout</a> returns as <code>paymentTransactionId</code> and that
 <a href="#make-payment">Make Payment</a> returns as <code>paymentId</code>, so a payment taken through either of those endpoints can
 be looked up here.</p>
-<h3 id="required-properties-65">Required Properties</h3>
+<h3 id="required-properties-68">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending none, or more than one, is rejected with a <code>403</code>.</p>
 <ul>
-<li><code>facilityId</code> - limits results to payments taken at a particular facility</li>
-<li><code>customerId</code> - limits results to payments made by a particular customer, across every facility your token can reach</li>
-<li><code>leaseId</code> - limits results to payments applied to a particular lease, plus the attempts made against it that never settled</li>
+<li><code>facilityId</code> - the ID of the facility that took the payments</li>
+<li><code>customerId</code> - the ID of the customer who paid</li>
+<li><code>leaseId</code> - the ID of the lease the payments were for</li>
 </ul>
 <h3 id="optional-properties-34">Optional Properties</h3>
 <ul>
-<li><code>paymentDateOnOrAfter</code> - limits results to payments which were made on or after a specific date</li>
-<li><code>paymentDateOnOrBefore</code> - limits results to payments which were made on or before a specific date</li>
+<li><code>paymentDateOnOrAfter</code> - limits results to payments made on or after this date</li>
+<li><code>paymentDateOnOrBefore</code> - limits results to payments made on or before this date</li>
 </ul>
-<p>Both dates are interpreted in the facility's time zone, and how they are applied depends on the scope:</p>
-<ul>
-<li>with <code>leaseId</code>, both bounds are optional; omitting them returns the lease's entire payment history</li>
-<li>with <code>facilityId</code>, omitting either bound falls back to a one-month window ending on the facility's current date</li>
-<li>with <code>customerId</code>, both bounds are ignored and the customer's entire payment history is returned</li>
-</ul>
+<h3 id="what-each-search-returns">What each search returns</h3>
+<table>
+<thead>
+<tr>
+<th>Search by</th>
+<th>Returns</th>
+<th>Dates</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>facilityId</code></td>
+<td>Every payment taken at the facility, including merchandise and auction payments</td>
+<td>Send both. If either is missing, you get the month up to today</td>
+</tr>
+<tr>
+<td><code>customerId</code></td>
+<td>The customer's full payment history at every facility your API key can access, including merchandise and auction payments</td>
+<td>Ignored</td>
+</tr>
+<tr>
+<td><code>leaseId</code></td>
+<td>Payments and payment attempts for the lease</td>
+<td>Optional, and each works on its own</td>
+</tr>
+</tbody>
+</table>
+<p>Dates are in the facility's time zone and match when the payment was made. Results are newest first.</p>
+<p>A refund is not a separate result. It changes the <code>status</code> of the original payment, which keeps its original date.</p>
 <h3 id="one-payment-can-pay-for-multiple-leases">One payment can pay for multiple leases</h3>
+<p>A customer renting several units can pay for them all in one payment, and a search by any of those leases returns it.
+<code>amount</code> is always the full payment, so adding it up across a customer's leases counts the payment more than once. To see
+how much went to one lease, read the <code>PAYMENT</code> entries in its ledger with <a href="#ledger-search">Ledger Search</a>.</p>
+<h3 id="response-parameters-21">Response Parameters</h3>
 <ul>
-<li>A customer renting several units can settle them all in a single transaction, so a payment is not tied to one
-lease — it belongs to every lease it was applied to.</li>
-<li><code>amount</code> is always the full amount of the transaction, never the portion applied to the lease you searched
-for. Adding up <code>amount</code> across a customer's leases will therefore over-count. To see how much of a payment
-landed on one particular lease, read that lease's ledger via
-<a href="#ledger-search">Ledger Search</a> — the applied portion appears there as a <code>PAYMENT</code> book entry.</li>
+<li><code>paymentId</code> - the ID of the payment</li>
+<li><code>createdAt</code> - the date and time the payment was made, in the facility's time zone</li>
+<li><code>amount</code> - the original amount of the payment, in cents</li>
+<li><code>customerId</code> - the ID of the customer who paid</li>
+<li><code>methodType</code> - how the customer paid</li>
+<li><code>status</code> - the state of the payment, as described below</li>
+<li><code>reason</code> - a short label for the status, such as why a payment was declined</li>
+<li><code>explanation</code> - more detail on <code>reason</code>, when there is any</li>
 </ul>
-<h3 id="not-every-result-settled">Not every result settled</h3>
-<p>A <code>leaseId</code> search returns the lease's attempted payments as well as its successful ones, so check <code>status</code>
-before treating a result as money received. A payment that did not settle — <code>DECLINED</code>, <code>FAILED</code>, <code>REJECTED</code>,
-<code>DIRECT_DEBIT_RETURN</code> — still reports the full <code>amount</code> that was attempted and posts nothing to the lease's
-ledger, so summing <code>amount</code> without filtering on <code>status</code> will overstate what the lease has paid.</p>
+<h3 id="not-every-payment-is-money-received">Not every payment is money received</h3>
+<p><code>amount</code> never changes, so adding up <code>amount</code> without checking <code>status</code> overstates what was paid:</p>
+<ul>
+<li><code>SUCCEEDED</code> - the payment was approved</li>
+<li><code>PENDING</code> - the payment has not been approved yet</li>
+<li><code>DECLINED</code> - the payment was refused, and nothing is posted to the lease's ledger</li>
+<li><code>FAILED</code> - the payment could not be processed, or staff marked it as failed, such as a bounced check</li>
+<li><code>DIRECT_DEBIT_RETURN</code> - the bank returned an ACH or ACSS payment</li>
+<li><code>DISPUTED</code> - the cardholder disputed the payment</li>
+<li><code>REFUND_INITIATED</code> - a refund was sent and has not settled yet</li>
+<li><code>REFUNDED</code> - all or part of the payment was refunded</li>
+</ul>
+<p>When a payment that is already on the lease's ledger fails, is returned, disputed or refunded, a second <code>PAYMENT</code>
+entry takes the money back. For a refund, that entry shows how much was refunded. See <a href="#ledger-search">Ledger Search</a>.</p>
 <h3 id="refund-payment">Refund Payment</h3>
 <p><code>POST /v1/payments/refund</code></p>
 <blockquote>
@@ -7736,25 +7973,26 @@ ledger, so summing <code>amount</code> without filtering on <code>status</code> 
 }
 </code></pre>
 <p>Refunds all or part of a lease payment to the way it was paid. The refunded amount is added back to what each lease
-owes.</p>
+owes. To pay out prepaid money left on a moved-out lease, use <a href="#refund-balance">Refund Balance</a> instead.</p>
 <p>With <code>bypassApproval</code> <code>true</code>, the refund is sent to the payment provider at once and Cubby records an approved
 payment refund request with your <code>reason</code>. With <code>false</code>, the request waits in Cubby's approval queue and nothing is
 refunded until staff approve it in Cubby.</p>
-<p>A payment can be refunded once. Part of it can be refunded, except for a bank (ACH) payment, which must be refunded
-in full. Only lease payments can be refunded through the API: a payment that includes merchandise, or pays for an
-auction, can only be refunded from the Cubby app.</p>
+<p>A payment can be refunded only once, in full or in part: after a partial refund, the rest cannot be refunded. A bank
+(ACH) payment must be refunded in full. Only lease payments can be refunded through the API: a payment that includes
+merchandise, or pays for an auction, can only be refunded from the Cubby app.</p>
 <p>A customer renting several units can pay for them in one payment, as described under
 <a href="#payments-search">Payments Search</a>. To refund such a payment, say how much of the refund goes to each lease in
-<code>leaseAmounts</code>: list every lease the payment paid, with amounts that add up to <code>amount</code>. Each lease's amount cannot
-exceed what the payment applied to that lease, which <a href="#ledger-search">Ledger Search</a> shows as a <code>PAYMENT</code> entry.
+<code>leaseAmounts</code>: list every lease the payment paid, with amounts that add up to <code>amount</code>. Send <code>0</code> for a lease that
+gets no refund. Each lease's amount cannot exceed what the payment applied to that lease, which
+<a href="#ledger-search">Ledger Search</a> shows as a <code>PAYMENT</code> entry.
 For a payment that paid one lease, <code>leaseAmounts</code> can be omitted.</p>
 <p>A card or bank refund that the payment provider does not settle at once is reported with <code>paymentStatus</code>
 <code>REFUND_INITIATED</code>. It becomes <code>REFUNDED</code> in <a href="#payments-search">Payments Search</a> once the provider settles it.
-If the provider refuses the refund, or the call to it fails, nothing is refunded and the request is rejected with
-error code <code>8103</code>. You can retry it.</p>
+A partial refund is also reported as <code>REFUNDED</code>. If the provider refuses the refund, or the call to it fails, nothing
+is refunded and the request is rejected with error code <code>8103</code>. You can retry it.</p>
 <p>If the payment has already been refunded, or a refund of it is already waiting for approval, the request is rejected
 with error code <code>8102</code>. A retry of a request that timed out is therefore safe.</p>
-<h3 id="required-properties-66">Required Properties</h3>
+<h3 id="required-properties-69">Required Properties</h3>
 <ul>
 <li><code>paymentId</code> - the ID of the payment, from <a href="#payments-search">Payments Search</a></li>
 <li><code>amount</code> - the amount to refund, in cents. It cannot exceed the payment's <code>amount</code></li>
@@ -7770,17 +8008,18 @@ with error code <code>8102</code>. A retry of a request that timed out is theref
 </ul>
 </li>
 </ul>
-<h3 id="response-parameters-20">Response Parameters</h3>
+<h3 id="response-parameters-22">Response Parameters</h3>
 <ul>
 <li><code>status</code> - <code>APPLIED</code> when the refund was sent, <code>PENDING_APPROVAL</code> when the request waits for approval</li>
-<li><code>paymentStatus</code> - the payment's status after the request, as <a href="#payments-search">Payments Search</a> reports it</li>
+<li><code>paymentStatus</code> - the payment's status after the request, as <a href="#payments-search">Payments Search</a> reports it.
+It stays <code>SUCCEEDED</code> while the request waits for approval</li>
 </ul>
-<h3 id="error-conditions-19">Error Conditions</h3>
+<h3 id="error-conditions-21">Error Conditions</h3>
 <ul>
 <li><code>400</code> with code <code>8102</code> - the payment has already been refunded, or a refund of it is already waiting for approval</li>
 <li><code>400</code> with code <code>8103</code> - when <code>bypassApproval</code> is <code>true</code>: the payment provider refused or failed the refund, so
 nothing was refunded</li>
-<li><code>400</code> - the payment did not succeed, is not a lease payment, is a bank payment and <code>amount</code> is not its full
+<li><code>400</code> - the payment did not succeed, is not a lease payment, is an ACH payment and <code>amount</code> is not its full
 amount, <code>leaseAmounts</code> is missing or does not match the leases the payment paid, or <code>reason</code> is longer than 250
 characters</li>
 <li><code>400</code> - when <code>bypassApproval</code> is <code>true</code>: the payment is a card or bank payment imported from another system,
@@ -7869,7 +8108,7 @@ which can't be refunded in Cubby, or the payment's facility is disabled</li>
 }
 </code></pre>
 <p>Search for auctions by facility or auction ID</p>
-<h3 id="required-properties-67">Required Properties</h3>
+<h3 id="required-properties-70">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending neither, or both, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>facilityId</code> - limits results to auctions in a particular facility</li>
@@ -7881,7 +8120,7 @@ which can't be refunded in Cubby, or the payment's facility is disabled</li>
 <li><code>leases</code> - includes information about the leases being auctioned</li>
 <li><code>units</code> - includes information about the units being auctioned</li>
 </ul>
-<h3 id="response-parameters-21">Response Parameters</h3>
+<h3 id="response-parameters-23">Response Parameters</h3>
 <ul>
 <li><code>auctionId</code> - the ID of the auction</li>
 <li><code>auctionTime</code> - the date and time of the auction</li>
@@ -7944,7 +8183,7 @@ to another auction. Omitted when there is none</li>
 }
 </code></pre>
 <p>Creates a new auction for a facility</p>
-<h3 id="required-properties-68">Required Properties</h3>
+<h3 id="required-properties-71">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - the ID of the facility to create the auction for</li>
 <li><code>auctionTime</code> - the date and time of the auction</li>
@@ -7963,7 +8202,7 @@ to another auction. Omitted when there is none</li>
 }
 </code></pre>
 <p>Starts the lien process for a lease, which may include sending lien notices to the tenant and alternative contacts</p>
-<h3 id="required-properties-69">Required Properties</h3>
+<h3 id="required-properties-72">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to start the lien process for</li>
 <li><code>auctionId</code> - the ID of the auction to include the lease in</li>
@@ -8074,7 +8313,7 @@ charged. The response carries the <code>balance</code> the bidder owes.</p>
 <code>PAYMENT_RECEIVED</code>. When the balance is zero, the auctioned lease moves to <code>PAYMENT_RECEIVED</code> straight away.</p>
 <p>The auction must have taken place. A request made before the day of the auction is rejected with a <code>400</code>, as is one
 for a lease that is not in the lien process, whose lien process was cancelled, or whose auction was already settled.</p>
-<h3 id="required-properties-70">Required Properties</h3>
+<h3 id="required-properties-73">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the auctioned lease</li>
 <li><code>outcome</code> - <code>SOLD</code> or <code>UNSOLD</code></li>
@@ -8103,7 +8342,7 @@ collects, in cents. Must be greater than zero and less than <code>bidAmount</cod
 </ul>
 </li>
 </ul>
-<h3 id="response-parameters-22">Response Parameters</h3>
+<h3 id="response-parameters-24">Response Parameters</h3>
 <ul>
 <li><code>auctionedLease</code> - the auctioned lease, in the shape returned by <a href="#auctions-search">Auctions Search</a></li>
 <li><code>bid</code> - for <code>SOLD</code>, the charge for the bid. Omitted for <code>UNSOLD</code>
@@ -8169,13 +8408,13 @@ it is refunded again from the Cubby app. A
 refund the payment provider declines at once returns a <code>400</code> and leaves the auction in <code>PAYMENT_RECEIVED</code>.</p>
 <p>While a refund of the bid or the deposit made outside this endpoint is pending, a call is rejected with a <code>400</code>,
 whether it asks to refund or to retain.</p>
-<h3 id="required-properties-71">Required Properties</h3>
+<h3 id="required-properties-74">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the auctioned lease</li>
 <li><code>depositAction</code> - what to do with the cleaning deposit: <code>REFUND</code> or <code>RETAIN</code>. Required when a deposit was charged, and
 ignored otherwise</li>
 </ul>
-<h3 id="response-parameters-23">Response Parameters</h3>
+<h3 id="response-parameters-25">Response Parameters</h3>
 <ul>
 <li><code>auctionedLease</code> - the auctioned lease, in the shape returned by <a href="#auctions-search">Auctions Search</a></li>
 <li><code>depositRefund</code> - the refund of the cleaning deposit, in the shape returned by <a href="#payments-search">Payments Search</a>.
@@ -8237,7 +8476,7 @@ started. The exception is <code>pauseOverlock</code>, which lifts an overlock or
 </code></pre>
 <p>Returns the active delinquency exemptions for a lease, a customer, or a facility. Only active exemptions are
 returned. An exemption that has ended or has been removed is not returned.</p>
-<h3 id="required-properties-72">Required Properties</h3>
+<h3 id="required-properties-75">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending none, or more than one, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>leaseId</code> - returns the active exemption of a specific lease, or an empty list if the lease has none</li>
@@ -8296,7 +8535,7 @@ created by your API key's user.</p>
 <p>A lease can hold only one active exemption. A create for a lease that already has one is rejected with a <code>400</code> and
 does not replace it. To change an exemption, use
 <a href="#delinquency-exemptions-update">Delinquency Exemptions Update</a>, which reads back the note as well.</p>
-<h3 id="required-properties-73">Required Properties</h3>
+<h3 id="required-properties-76">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease to exempt</li>
 <li><code>reason</code> - one of <code>BANKRUPTCY</code>, <code>DECEASED</code>, <code>MILITARY_SERVICE</code>, <code>PAYMENT_ARRANGEMENT</code>, or <code>OTHER</code></li>
@@ -8346,7 +8585,7 @@ already has; turning it off re-applies both immediately if the lease is still ov
 the next daily run. Changing <code>endDate</code> to a later date extends the exemption; there is no limit on how far.</p>
 <p>A file attached to the exemption's note from the dashboard is left untouched, and cannot be added or removed
 through this API. Clearing a note that carries one is rejected with a <code>400</code>.</p>
-<h3 id="required-properties-74">Required Properties</h3>
+<h3 id="required-properties-77">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose exemption to change. A lease with no active exemption is rejected with a
 <code>400</code></li>
@@ -8381,7 +8620,7 @@ delinquency flow. For example, use this when a tenant re-enrolls in AutoPay befo
 is no longer returned by <a href="#delinquency-exemptions-search">Delinquency Exemptions Search</a>. If the exemption paused
 overlock, the lease is checked at once and is overlocked or locked out of the gate again if it is still overdue.
 Other automated actions resume from the next daily run.</p>
-<h3 id="required-properties-75">Required Properties</h3>
+<h3 id="required-properties-78">Required Properties</h3>
 <ul>
 <li><code>leaseId</code> - the ID of the lease whose exemption to cancel. A lease with no active exemption is rejected with a
 <code>400</code></li>
@@ -8424,7 +8663,7 @@ Other automated actions resume from the next daily run.</p>
 }
 </code></pre>
 <p>Search for notes related to leases, customers, leads, units, or pricing groups.</p>
-<h3 id="required-properties-76">Required Properties</h3>
+<h3 id="required-properties-79">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending none, or more than one, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>leaseId</code> - limits results to notes for a specific lease</li>
@@ -8458,7 +8697,7 @@ Other automated actions resume from the next daily run.</p>
 }
 </code></pre>
 <p>Creates a new note related to a lease, customer, lead, unit, or pricing group.</p>
-<h3 id="required-properties-77">Required Properties</h3>
+<h3 id="required-properties-80">Required Properties</h3>
 <ul>
 <li><code>text</code> - the text of the note</li>
 <li>the record to attach the note to, as exactly one of the following. Sending none, or more than one, is rejected with
@@ -8534,7 +8773,7 @@ a <code>403</code>.
 </code></pre>
 <p>Search for tasks by ID, facility, organization, unit, or customer, optionally narrowed by status, due date, or
 when the task last changed</p>
-<h3 id="required-properties-78">Required Properties</h3>
+<h3 id="required-properties-81">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending none, or more than one, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>taskId</code> - returns the single task with this ID</li>
@@ -8579,7 +8818,7 @@ endpoint are <code>facility</code>, <code>unit</code>, and <code>tenant</code></
 </code></pre>
 <p>Creates a new task at the specified facility and returns its <code>taskId</code>, for use with
 <a href="#tasks-update">Tasks Update</a> or the <code>taskId</code> scope on <a href="#tasks-search">Tasks Search</a></p>
-<h3 id="required-properties-79">Required Properties</h3>
+<h3 id="required-properties-82">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - the ID of the facility to create the task in</li>
 <li><code>title</code> - the title of the task</li>
@@ -8619,7 +8858,7 @@ sent as <code>null</code> is cleared. Sending a whole open task back unchanged i
 be cleared — an explicit <code>null</code> for either is ignored — and <code>dueDate</code> cannot be cleared on a task that repeats.</p>
 <p>A task stays at the facility it was created in. Its assignees, attachments, team assignments and repeat settings
 are managed in the Cubby app and are preserved by this endpoint.</p>
-<h3 id="required-properties-80">Required Properties</h3>
+<h3 id="required-properties-83">Required Properties</h3>
 <ul>
 <li><code>taskId</code> - the ID of the task to update</li>
 </ul>
@@ -8680,6 +8919,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;amount&quot;</span>: <span class="hljs-number">10000</span>,
         <span class="hljs-attr">&quot;direction&quot;</span>: <span class="hljs-string">&quot;CREDIT&quot;</span>,
         <span class="hljs-attr">&quot;account&quot;</span>: <span class="hljs-string">&quot;PREPAID_RENT&quot;</span>,
+        <span class="hljs-attr">&quot;mappedGlAccount&quot;</span>: <span class="hljs-string">&quot;Prepaid&quot;</span>,
         <span class="hljs-attr">&quot;details&quot;</span>: {
           <span class="hljs-attr">&quot;customerId&quot;</span>: <span class="hljs-string">&quot;cust_FH1Hw36xoLd&quot;</span>,
           <span class="hljs-attr">&quot;customerName&quot;</span>: <span class="hljs-string">&quot;John Smith&quot;</span>,
@@ -8696,6 +8936,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;amount&quot;</span>: <span class="hljs-number">10000</span>,
         <span class="hljs-attr">&quot;direction&quot;</span>: <span class="hljs-string">&quot;DEBIT&quot;</span>,
         <span class="hljs-attr">&quot;account&quot;</span>: <span class="hljs-string">&quot;DEPOSIT&quot;</span>,
+        <span class="hljs-attr">&quot;mappedGlAccount&quot;</span>: <span class="hljs-string">&quot;Deposit&quot;</span>,
         <span class="hljs-attr">&quot;details&quot;</span>: {
           <span class="hljs-attr">&quot;description&quot;</span>: <span class="hljs-string">&quot;Security Deposit&quot;</span>,
           <span class="hljs-attr">&quot;customerId&quot;</span>: <span class="hljs-string">&quot;cust_FH1Hw36xoLd&quot;</span>,
@@ -8713,6 +8954,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;amount&quot;</span>: <span class="hljs-number">25031</span>,
         <span class="hljs-attr">&quot;direction&quot;</span>: <span class="hljs-string">&quot;DEBIT&quot;</span>,
         <span class="hljs-attr">&quot;account&quot;</span>: <span class="hljs-string">&quot;CREDIT_CARD_PAYMENTS&quot;</span>,
+        <span class="hljs-attr">&quot;mappedGlAccount&quot;</span>: <span class="hljs-string">&quot;Credit Card&quot;</span>,
         <span class="hljs-attr">&quot;details&quot;</span>: {
           <span class="hljs-attr">&quot;cardType&quot;</span>: <span class="hljs-string">&quot;visa&quot;</span>,
           <span class="hljs-attr">&quot;cardLastFour&quot;</span>: <span class="hljs-string">&quot;1111&quot;</span>,
@@ -8731,6 +8973,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;amount&quot;</span>: <span class="hljs-number">14100</span>,
         <span class="hljs-attr">&quot;direction&quot;</span>: <span class="hljs-string">&quot;CREDIT&quot;</span>,
         <span class="hljs-attr">&quot;account&quot;</span>: <span class="hljs-string">&quot;RENT&quot;</span>,
+        <span class="hljs-attr">&quot;mappedGlAccount&quot;</span>: <span class="hljs-string">&quot;Rent&quot;</span>,
         <span class="hljs-attr">&quot;details&quot;</span>: {
           <span class="hljs-attr">&quot;customerId&quot;</span>: <span class="hljs-string">&quot;cust_FH1Hw36xoLd&quot;</span>,
           <span class="hljs-attr">&quot;customerName&quot;</span>: <span class="hljs-string">&quot;John Smith&quot;</span>,
@@ -8747,6 +8990,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;amount&quot;</span>: <span class="hljs-number">282</span>,
         <span class="hljs-attr">&quot;direction&quot;</span>: <span class="hljs-string">&quot;CREDIT&quot;</span>,
         <span class="hljs-attr">&quot;account&quot;</span>: <span class="hljs-string">&quot;TAX_STATE&quot;</span>,
+        <span class="hljs-attr">&quot;mappedGlAccount&quot;</span>: <span class="hljs-string">&quot;State Tax&quot;</span>,
         <span class="hljs-attr">&quot;details&quot;</span>: {
           <span class="hljs-attr">&quot;description&quot;</span>: <span class="hljs-string">&quot;2%&quot;</span>,
           <span class="hljs-attr">&quot;customerId&quot;</span>: <span class="hljs-string">&quot;cust_FH1Hw36xoLd&quot;</span>,
@@ -8764,6 +9008,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;amount&quot;</span>: <span class="hljs-number">649</span>,
         <span class="hljs-attr">&quot;direction&quot;</span>: <span class="hljs-string">&quot;CREDIT&quot;</span>,
         <span class="hljs-attr">&quot;account&quot;</span>: <span class="hljs-string">&quot;TAX_LOCAL&quot;</span>,
+        <span class="hljs-attr">&quot;mappedGlAccount&quot;</span>: <span class="hljs-string">&quot;Local Tax&quot;</span>,
         <span class="hljs-attr">&quot;details&quot;</span>: {
           <span class="hljs-attr">&quot;description&quot;</span>: <span class="hljs-string">&quot;4.6%&quot;</span>,
           <span class="hljs-attr">&quot;customerId&quot;</span>: <span class="hljs-string">&quot;cust_FH1Hw36xoLd&quot;</span>,
@@ -8781,6 +9026,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;amount&quot;</span>: <span class="hljs-number">10000</span>,
         <span class="hljs-attr">&quot;direction&quot;</span>: <span class="hljs-string">&quot;CREDIT&quot;</span>,
         <span class="hljs-attr">&quot;account&quot;</span>: <span class="hljs-string">&quot;DEPOSIT&quot;</span>,
+        <span class="hljs-attr">&quot;mappedGlAccount&quot;</span>: <span class="hljs-string">&quot;Deposit&quot;</span>,
         <span class="hljs-attr">&quot;details&quot;</span>: {
           <span class="hljs-attr">&quot;customerId&quot;</span>: <span class="hljs-string">&quot;cust_FH1Hw36xoLd&quot;</span>,
           <span class="hljs-attr">&quot;customerName&quot;</span>: <span class="hljs-string">&quot;John Smith&quot;</span>,
@@ -8794,7 +9040,7 @@ completion can return a task the client never created.</p>
 }
 </code></pre>
 <p>Generates a cash basis general ledger report for a facility over a specified time period.</p>
-<h3 id="required-properties-81">Required Properties</h3>
+<h3 id="required-properties-84">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - the ID of the facility to generate the report for</li>
 <li><code>startDate</code> - the start date for the report in <code>YYYY-MM-DD</code> format</li>
@@ -8805,72 +9051,103 @@ completion can return a task the client never created.</p>
 </ul>
 </li>
 </ul>
-<h3 id="response-parameters-24">Response Parameters</h3>
-<p>The response contains an array of journal entries, each of which contains the following fields:</p>
+<h3 id="response-parameters-26">Response Parameters</h3>
+<p>Every payment and refund in the period has one line for the money itself, such as <code>CREDIT_CARD_PAYMENTS</code>, and one line
+for each charge it was applied to. These lines share the payment's <code>journalEntryId</code>.</p>
+<p>When the report cannot match a payment to a charge, the payment still has two lines, but the second one has no <code>account</code>
+and has the same <code>id</code> as the first.</p>
+<p>Each line contains the following fields:</p>
 <ul>
-<li><code>id</code> - the ID of the journal entry line item</li>
-<li><code>journalEntryId</code> - the ID of the journal entry</li>
+<li><code>id</code> - the ID of the line</li>
+<li><code>journalEntryId</code> - the ID of the journal entry that recorded the payment</li>
 <li><code>paymentTime</code> - the date and time the payment was made</li>
-<li><code>entryTime</code> - the date and time the journal entry was created</li>
-<li><code>amount</code> - the amount of the journal entry in cents</li>
-<li><code>direction</code> - the direction of the journal entry, which can be <code>DEBIT</code> or <code>CREDIT</code></li>
-<li><code>account</code> - the account the journal entry is associated with, which can be one of the following:
+<li><code>entryTime</code> - the date and time the charge on the line was recorded, which can be before the period. On the line for
+the money itself, when the payment was recorded</li>
+<li><code>amount</code> - the amount of the line, in cents</li>
+<li><code>direction</code> - whether the amount is a <code>DEBIT</code> or a <code>CREDIT</code></li>
+<li><code>account</code> - the account the line is posted to. One of the following:
 <ul>
-<li><code>ACCOUNT_RECEIVABLE</code> - Accounts Receivable</li>
-<li><code>RENT</code> - Rent</li>
-<li><code>INSURANCE</code> - Insurance</li>
-<li><code>FEES</code> - Fees</li>
-<li><code>DISCOUNTS</code> - Discounts</li>
-<li><code>TAX_STATE</code> - State Tax</li>
-<li><code>TAX_LOCAL</code> - Local Tax</li>
-<li><code>PREPAID_RENT</code> - Prepaid</li>
-<li><code>CREDIT_CARD_PAYMENTS</code> - Credit Card</li>
-<li><code>OFFLINE_CARD_PAYMENTS</code> - Offline Card</li>
-<li><code>CASH_PAYMENTS</code> - Cash</li>
-<li><code>ACH_PAYMENTS</code> - ACH</li>
-<li><code>ACSS_PAYMENTS</code> - ACSS</li>
-<li><code>CHECK_PAYMENTS</code> - Check</li>
-<li><code>MONEYORDER_PAYMENTS</code> - Money Order</li>
+<li>Payments and refunds, by payment method:
+<ul>
+<li><code>CREDIT_CARD_PAYMENTS</code> - card payments processed through Cubby</li>
+<li><code>OFFLINE_CARD_PAYMENTS</code> - card payments processed outside Cubby</li>
+<li><code>CASH_PAYMENTS</code> - cash</li>
+<li><code>ACH_PAYMENTS</code> - direct debit from a US bank account</li>
+<li><code>ACSS_PAYMENTS</code> - direct debit from a Canadian bank account</li>
+<li><code>CHECK_PAYMENTS</code> - checks</li>
+<li><code>MONEYORDER_PAYMENTS</code> - money orders</li>
 <li><code>VENMO_PAYMENTS</code> - Venmo</li>
 <li><code>PAYPAL_PAYMENTS</code> - PayPal</li>
 <li><code>ZELLE_PAYMENTS</code> - Zelle</li>
 <li><code>CASH_APP_PAYMENTS</code> - Cash App</li>
-<li><code>E_TRANSFER_PAYMENTS</code> - E-Transfer</li>
-<li><code>ONLINE_BANKING_PAYMENTS</code> - Online Banking</li>
-<li><code>DEPOSIT</code> - Deposit</li>
-<li><code>OLD_SYSTEM</code> - Imported Balance</li>
-<li><code>OLD_SYSTEM_DEPOSIT</code> - Imported Deposit</li>
-<li><code>DAMAGE</code> - Damage</li>
-<li><code>RETAINED_DEPOSIT</code> - Retained Deposit</li>
-<li><code>BAD_DEBT</code> - Bad Debt</li>
-<li><code>GIVEN_CREDITS</code> - Given Credits</li>
-<li><code>CREDITS</code> - Credits</li>
-<li><code>USED_CREDITS</code> - Used Credits</li>
-<li><code>EXTERNAL_ACCOUNT</code> - External Account</li>
-<li><code>WAIVED_FEES</code> - Waived Fees</li>
-<li><code>WAIVED_DAMAGE</code> - Waived Damage</li>
-<li><code>WAIVED_RENT</code> - Waived Rent</li>
-<li><code>AUCTION</code> - Auctions</li>
-<li><code>EXTERNAL_AUCTION</code> - External Auction</li>
-<li><code>ACCOUNTS_PAYABLE</code> - Accounts Payable</li>
-<li><code>RETAIL_SALES</code> - Retail Sales</li>
+<li><code>E_TRANSFER_PAYMENTS</code> - e-Transfer</li>
+<li><code>ONLINE_BANKING_PAYMENTS</code> - online banking</li>
+<li><code>EXTERNAL_ACCOUNT</code> - a lease balance refunded to the customer by check</li>
 </ul>
 </li>
-<li><code>mappedGlAccount</code> - the mapped GL account for the journal entry, if such a mapping exists for the facility</li>
-<li><code>mappedGlAccountNumber</code> - the mapped GL account number for the journal entry, if such a mapping exists for the facility</li>
-<li><code>details</code> - an object containing additional details about the journal entry:
+<li>Liabilities:
 <ul>
-<li><code>description</code> - a description of the journal entry</li>
-<li><code>customerId</code> - the ID of the customer associated with the journal entry</li>
-<li><code>customerName</code> - the name of the customer associated with the journal entry</li>
-<li><code>leaseId</code> - the ID of the lease the journal entry is booked to. Omitted when the entry is not booked to a lease, such as an auction or merchandise sale entry</li>
-<li><code>unitName</code> - the name of the unit associated with the journal entry</li>
-<li><code>cardType</code> - the type of card used for the payment, if applicable</li>
-<li><code>cardLastFour</code> - the last four digits of the card used for the payment, if applicable</li>
-<li><code>checkNumber</code> - the check number used for the payment, if applicable</li>
-<li><code>pricingGroupId</code> - the ID of the pricing group associated with the journal entry</li>
-<li><code>coverageLevelId</code> - the ID of the coverage level associated with the journal entry, if applicable</li>
-<li><code>feeId</code> - the ID of the fee associated with the journal entry, if applicable</li>
+<li><code>PREPAID_RENT</code> - money received before the charges it covers</li>
+<li><code>DEPOSIT</code> - deposits held, such as security deposits and auction cleaning deposits</li>
+<li><code>TAX_STATE</code> - state tax on charges</li>
+<li><code>TAX_LOCAL</code> - local tax on charges</li>
+</ul>
+</li>
+<li>Income:
+<ul>
+<li><code>RENT</code> - rent</li>
+<li><code>INSURANCE</code> - insurance, less any insurance waived</li>
+<li><code>FEES</code> - fees</li>
+<li><code>DAMAGE</code> - damage charges</li>
+<li><code>RETAIL_SALES</code> - merchandise sales</li>
+<li><code>MANAGER_SPECIAL_SALES</code> - Manager Special sales: one-off sales recorded in the Cubby app, such as abandoned goods or surplus equipment</li>
+<li><code>AUCTION</code> - winning bids from unit auctions, less the amount applied to the former tenant's balance</li>
+<li><code>RETAINED_DEPOSIT</code> - deposits kept instead of refunded</li>
+</ul>
+</li>
+<li>Reductions of income:
+<ul>
+<li><code>DISCOUNTS</code> - discounts on charges</li>
+<li><code>WAIVED_RENT</code> - rent waived</li>
+<li><code>WAIVED_FEES</code> - fees waived</li>
+<li><code>WAIVED_DAMAGE</code> - damage charges waived</li>
+</ul>
+</li>
+<li>Expenses:
+<ul>
+<li><code>EXTERNAL_AUCTION</code> - the fee a third-party platform kept from an auction sale</li>
+<li><code>EXTERNAL_MANAGER_SPECIAL</code> - the fee a third-party platform kept from a Manager Special sale</li>
+</ul>
+</li>
+<li>Balances imported from a previous system:
+<ul>
+<li><code>OLD_SYSTEM</code> - the offset to imported unpaid and prepaid balances</li>
+<li><code>OLD_SYSTEM_DEPOSIT</code> - the offset to imported deposits</li>
+</ul>
+</li>
+<li>Transfers and credits:
+<ul>
+<li><code>ACCOUNT_RECEIVABLE</code> - a balance transferred between leases</li>
+<li><code>GIVEN_CREDITS</code> - a credit applied directly to a customer's balance</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><code>mappedGlAccount</code> - the name of the GL account that the operator mapped <code>account</code> to. Without a mapping, Cubby's own name for the account</li>
+<li><code>mappedGlAccountNumber</code> - the number of the GL account that the operator mapped <code>account</code> to. Omitted without a mapping</li>
+<li><code>details</code> - additional details:
+<ul>
+<li><code>description</code> - what the line is for, such as <code>Security Deposit</code></li>
+<li><code>customerId</code> - the ID of the customer</li>
+<li><code>customerName</code> - the name of the customer</li>
+<li><code>leaseId</code> - the ID of the lease the line is booked to. Omitted when the line is not booked to a lease, such as an auction or merchandise sale entry</li>
+<li><code>unitName</code> - the name of the unit</li>
+<li><code>cardType</code> - the type of card used, only on the line for the money itself</li>
+<li><code>cardLastFour</code> - the last four digits of the card used, only on the line for the money itself</li>
+<li><code>checkNumber</code> - the number of the check, only on the line for the money itself</li>
+<li><code>pricingGroupId</code> - the ID of the unit's pricing group</li>
+<li><code>coverageLevelId</code> - for insurance charges, the ID of the coverage level</li>
+<li><code>feeId</code> - for fee charges, the ID of the fee</li>
 </ul>
 </li>
 </ul>
@@ -8898,7 +9175,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;id&quot;</span>: <span class="hljs-string">&quot;be_NBN5vzcHBv5&quot;</span>,
         <span class="hljs-attr">&quot;journalEntryId&quot;</span>: <span class="hljs-string">&quot;je_Md6kbRese5r&quot;</span>,
         <span class="hljs-attr">&quot;entryTime&quot;</span>: <span class="hljs-string">&quot;2024-01-01T00:00:00&quot;</span>,
-        <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_JPzPkHHhPcP&quot;</span>,
+        <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_C7bSZyPT6fp&quot;</span>,
         <span class="hljs-attr">&quot;facilityName&quot;</span>: <span class="hljs-string">&quot;Test Facility&quot;</span>,
         <span class="hljs-attr">&quot;customerId&quot;</span>: <span class="hljs-string">&quot;cust_JZQa2bFkpvW&quot;</span>,
         <span class="hljs-attr">&quot;customerName&quot;</span>: <span class="hljs-string">&quot;John Smith&quot;</span>,
@@ -8919,7 +9196,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;id&quot;</span>: <span class="hljs-string">&quot;be_PSwhQQa9UVC&quot;</span>,
         <span class="hljs-attr">&quot;journalEntryId&quot;</span>: <span class="hljs-string">&quot;je_Md6kbRese5r&quot;</span>,
         <span class="hljs-attr">&quot;entryTime&quot;</span>: <span class="hljs-string">&quot;2024-01-01T00:00:00&quot;</span>,
-        <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_JPzPkHHhPcP&quot;</span>,
+        <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_C7bSZyPT6fp&quot;</span>,
         <span class="hljs-attr">&quot;facilityName&quot;</span>: <span class="hljs-string">&quot;Test Facility&quot;</span>,
         <span class="hljs-attr">&quot;customerId&quot;</span>: <span class="hljs-string">&quot;cust_JZQa2bFkpvW&quot;</span>,
         <span class="hljs-attr">&quot;customerName&quot;</span>: <span class="hljs-string">&quot;John Smith&quot;</span>,
@@ -8940,7 +9217,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;id&quot;</span>: <span class="hljs-string">&quot;be_Pjn1cAekzuA&quot;</span>,
         <span class="hljs-attr">&quot;journalEntryId&quot;</span>: <span class="hljs-string">&quot;je_Md6kbRese5r&quot;</span>,
         <span class="hljs-attr">&quot;entryTime&quot;</span>: <span class="hljs-string">&quot;2024-01-01T00:00:00&quot;</span>,
-        <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_JPzPkHHhPcP&quot;</span>,
+        <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_C7bSZyPT6fp&quot;</span>,
         <span class="hljs-attr">&quot;facilityName&quot;</span>: <span class="hljs-string">&quot;Test Facility&quot;</span>,
         <span class="hljs-attr">&quot;customerId&quot;</span>: <span class="hljs-string">&quot;cust_JZQa2bFkpvW&quot;</span>,
         <span class="hljs-attr">&quot;customerName&quot;</span>: <span class="hljs-string">&quot;John Smith&quot;</span>,
@@ -8961,7 +9238,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;id&quot;</span>: <span class="hljs-string">&quot;be_Rqop5WxWs4L&quot;</span>,
         <span class="hljs-attr">&quot;journalEntryId&quot;</span>: <span class="hljs-string">&quot;je_Md6kbRese5r&quot;</span>,
         <span class="hljs-attr">&quot;entryTime&quot;</span>: <span class="hljs-string">&quot;2024-01-01T00:00:00&quot;</span>,
-        <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_JPzPkHHhPcP&quot;</span>,
+        <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_C7bSZyPT6fp&quot;</span>,
         <span class="hljs-attr">&quot;facilityName&quot;</span>: <span class="hljs-string">&quot;Test Facility&quot;</span>,
         <span class="hljs-attr">&quot;customerId&quot;</span>: <span class="hljs-string">&quot;cust_JZQa2bFkpvW&quot;</span>,
         <span class="hljs-attr">&quot;customerName&quot;</span>: <span class="hljs-string">&quot;John Smith&quot;</span>,
@@ -8982,7 +9259,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;id&quot;</span>: <span class="hljs-string">&quot;be_FWuEeHyLSz6&quot;</span>,
         <span class="hljs-attr">&quot;journalEntryId&quot;</span>: <span class="hljs-string">&quot;je_Md6kbRese5r&quot;</span>,
         <span class="hljs-attr">&quot;entryTime&quot;</span>: <span class="hljs-string">&quot;2024-01-01T00:00:00&quot;</span>,
-        <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_JPzPkHHhPcP&quot;</span>,
+        <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_C7bSZyPT6fp&quot;</span>,
         <span class="hljs-attr">&quot;facilityName&quot;</span>: <span class="hljs-string">&quot;Test Facility&quot;</span>,
         <span class="hljs-attr">&quot;customerId&quot;</span>: <span class="hljs-string">&quot;cust_JZQa2bFkpvW&quot;</span>,
         <span class="hljs-attr">&quot;customerName&quot;</span>: <span class="hljs-string">&quot;John Smith&quot;</span>,
@@ -9005,7 +9282,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;id&quot;</span>: <span class="hljs-string">&quot;be_AkGodRDQcfo&quot;</span>,
         <span class="hljs-attr">&quot;journalEntryId&quot;</span>: <span class="hljs-string">&quot;je_Md6kbRese5r&quot;</span>,
         <span class="hljs-attr">&quot;entryTime&quot;</span>: <span class="hljs-string">&quot;2024-01-01T00:00:00&quot;</span>,
-        <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_JPzPkHHhPcP&quot;</span>,
+        <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_C7bSZyPT6fp&quot;</span>,
         <span class="hljs-attr">&quot;facilityName&quot;</span>: <span class="hljs-string">&quot;Test Facility&quot;</span>,
         <span class="hljs-attr">&quot;customerId&quot;</span>: <span class="hljs-string">&quot;cust_JZQa2bFkpvW&quot;</span>,
         <span class="hljs-attr">&quot;customerName&quot;</span>: <span class="hljs-string">&quot;John Smith&quot;</span>,
@@ -9028,7 +9305,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;id&quot;</span>: <span class="hljs-string">&quot;be_GHQvBnczPcK&quot;</span>,
         <span class="hljs-attr">&quot;journalEntryId&quot;</span>: <span class="hljs-string">&quot;je_Md6kbRese5r&quot;</span>,
         <span class="hljs-attr">&quot;entryTime&quot;</span>: <span class="hljs-string">&quot;2024-01-01T00:00:00&quot;</span>,
-        <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_JPzPkHHhPcP&quot;</span>,
+        <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_C7bSZyPT6fp&quot;</span>,
         <span class="hljs-attr">&quot;facilityName&quot;</span>: <span class="hljs-string">&quot;Test Facility&quot;</span>,
         <span class="hljs-attr">&quot;customerId&quot;</span>: <span class="hljs-string">&quot;cust_JZQa2bFkpvW&quot;</span>,
         <span class="hljs-attr">&quot;customerName&quot;</span>: <span class="hljs-string">&quot;John Smith&quot;</span>,
@@ -9051,7 +9328,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;id&quot;</span>: <span class="hljs-string">&quot;be_NRD5PG38VXi&quot;</span>,
         <span class="hljs-attr">&quot;journalEntryId&quot;</span>: <span class="hljs-string">&quot;je_Md6kbRese5r&quot;</span>,
         <span class="hljs-attr">&quot;entryTime&quot;</span>: <span class="hljs-string">&quot;2024-01-01T00:00:00&quot;</span>,
-        <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_JPzPkHHhPcP&quot;</span>,
+        <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_C7bSZyPT6fp&quot;</span>,
         <span class="hljs-attr">&quot;facilityName&quot;</span>: <span class="hljs-string">&quot;Test Facility&quot;</span>,
         <span class="hljs-attr">&quot;customerId&quot;</span>: <span class="hljs-string">&quot;cust_JZQa2bFkpvW&quot;</span>,
         <span class="hljs-attr">&quot;customerName&quot;</span>: <span class="hljs-string">&quot;John Smith&quot;</span>,
@@ -9074,7 +9351,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;id&quot;</span>: <span class="hljs-string">&quot;be_BZyw4u5k3Qi&quot;</span>,
         <span class="hljs-attr">&quot;journalEntryId&quot;</span>: <span class="hljs-string">&quot;je_Md6kbRese5r&quot;</span>,
         <span class="hljs-attr">&quot;entryTime&quot;</span>: <span class="hljs-string">&quot;2024-01-01T00:00:00&quot;</span>,
-        <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_JPzPkHHhPcP&quot;</span>,
+        <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_C7bSZyPT6fp&quot;</span>,
         <span class="hljs-attr">&quot;facilityName&quot;</span>: <span class="hljs-string">&quot;Test Facility&quot;</span>,
         <span class="hljs-attr">&quot;customerId&quot;</span>: <span class="hljs-string">&quot;cust_JZQa2bFkpvW&quot;</span>,
         <span class="hljs-attr">&quot;customerName&quot;</span>: <span class="hljs-string">&quot;John Smith&quot;</span>,
@@ -9097,7 +9374,7 @@ completion can return a task the client never created.</p>
         <span class="hljs-attr">&quot;id&quot;</span>: <span class="hljs-string">&quot;be_KF1TCs8NTPz&quot;</span>,
         <span class="hljs-attr">&quot;journalEntryId&quot;</span>: <span class="hljs-string">&quot;je_Md6kbRese5r&quot;</span>,
         <span class="hljs-attr">&quot;entryTime&quot;</span>: <span class="hljs-string">&quot;2024-01-01T00:00:00&quot;</span>,
-        <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_JPzPkHHhPcP&quot;</span>,
+        <span class="hljs-attr">&quot;facilityId&quot;</span>: <span class="hljs-string">&quot;fac_C7bSZyPT6fp&quot;</span>,
         <span class="hljs-attr">&quot;facilityName&quot;</span>: <span class="hljs-string">&quot;Test Facility&quot;</span>,
         <span class="hljs-attr">&quot;customerId&quot;</span>: <span class="hljs-string">&quot;cust_JZQa2bFkpvW&quot;</span>,
         <span class="hljs-attr">&quot;customerName&quot;</span>: <span class="hljs-string">&quot;John Smith&quot;</span>,
@@ -9121,7 +9398,7 @@ completion can return a task the client never created.</p>
 }
 </code></pre>
 <p>Generates an accrual basis general ledger report for a facility over a specified time period.</p>
-<h3 id="required-properties-82">Required Properties</h3>
+<h3 id="required-properties-85">Required Properties</h3>
 <ul>
 <li><code>facilityId</code> - the ID of the facility to generate the report for</li>
 <li><code>startDate</code> - the start date for the report in <code>YYYY-MM-DD</code> format</li>
@@ -9136,66 +9413,102 @@ completion can return a task the client never created.</p>
 <ul>
 <li><code>useDailyAccrualAllocation</code> - when <code>true</code>, rent, insurance and other charges that cover a service period are recognized evenly across each day of that period. The report recognizes the days up to the end of the report window, and returns the part for the days after it on a separate line with <code>deferred</code> set to <code>true</code>. The daily amounts of a charge add up exactly to the charge. This matches the &quot;Use daily accrual allocation&quot; option of the Accrual General Ledger report in the Cubby app. Defaults to <code>false</code>, which recognizes the whole charge on the first day of its service period.</li>
 </ul>
-<h3 id="response-parameters-25">Response Parameters</h3>
-<p>The response contains an array of journal entry line items, each of which contains the following fields:</p>
+<h3 id="response-parameters-27">Response Parameters</h3>
+<p>The response contains an array of journal entry lines. Lines with the same <code>journalEntryId</code> belong to one journal entry.
+Each line contains the following fields:</p>
 <ul>
-<li><code>id</code> - the ID of the journal entry line item</li>
+<li><code>id</code> - the ID of the line. A deferred line shares it with the line that recognizes the rest of the charge</li>
 <li><code>journalEntryId</code> - the ID of the journal entry</li>
 <li><code>entryTime</code> - the date and time the journal entry was created</li>
-<li><code>facilityId</code> - the ID of the facility associated with the journal entry</li>
-<li><code>facilityName</code> - the name of the facility associated with the journal entry</li>
-<li><code>customerId</code> - the ID of the customer associated with the journal entry</li>
-<li><code>customerName</code> - the name of the customer associated with the journal entry</li>
-<li><code>leaseId</code> - the ID of the lease the journal entry is booked to. Omitted when the entry is not booked to a lease, such as an auction or merchandise sale entry, or the payment method account side of a payment</li>
-<li><code>unitId</code> - the ID of the unit associated with the journal entry</li>
-<li><code>unitName</code> - the name of the unit associated with the journal entry</li>
-<li><code>account</code> - the account the journal entry is associated with, which can be one of the following:
+<li><code>facilityId</code> - the ID of the facility</li>
+<li><code>facilityName</code> - the name of the facility</li>
+<li><code>customerId</code> - the ID of the customer</li>
+<li><code>customerName</code> - the name of the customer</li>
+<li><code>leaseId</code> - the ID of the lease the line is booked to. Omitted when the line is not booked to a lease, such as an auction or merchandise sale entry, or the payment method account side of a payment</li>
+<li><code>unitId</code> - the ID of the unit</li>
+<li><code>unitName</code> - the name of the unit</li>
+<li><code>accruesOn</code> - the first day of the period the charge covers. Omitted when the charge covers no period, and on lines that reverse revenue deferred in an earlier period</li>
+<li><code>accruesThrough</code> - the last day of the period the charge covers. Omitted in the same cases as <code>accruesOn</code></li>
+<li><code>account</code> - the account the line is posted to. One of the following:
 <ul>
-<li><code>ACCOUNT_RECEIVABLE</code> - Accounts Receivable</li>
-<li><code>RENT</code> - Rent</li>
-<li><code>INSURANCE</code> - Insurance</li>
-<li><code>FEES</code> - Fees</li>
-<li><code>DISCOUNTS</code> - Discounts</li>
-<li><code>TAX_STATE</code> - State Tax</li>
-<li><code>TAX_LOCAL</code> - Local Tax</li>
-<li><code>PREPAID_RENT</code> - Prepaid</li>
-<li><code>CREDIT_CARD_PAYMENTS</code> - Credit Card</li>
-<li><code>OFFLINE_CARD_PAYMENTS</code> - Offline Card</li>
-<li><code>CASH_PAYMENTS</code> - Cash</li>
-<li><code>ACH_PAYMENTS</code> - ACH</li>
-<li><code>ACSS_PAYMENTS</code> - ACSS</li>
-<li><code>CHECK_PAYMENTS</code> - Check</li>
-<li><code>MONEYORDER_PAYMENTS</code> - Money Order</li>
+<li>Receivables:
+<ul>
+<li><code>ACCOUNT_RECEIVABLE</code> - what customers owe</li>
+</ul>
+</li>
+<li>Payments and refunds, by payment method:
+<ul>
+<li><code>CREDIT_CARD_PAYMENTS</code> - card payments processed through Cubby</li>
+<li><code>OFFLINE_CARD_PAYMENTS</code> - card payments processed outside Cubby</li>
+<li><code>CASH_PAYMENTS</code> - cash</li>
+<li><code>ACH_PAYMENTS</code> - direct debit from a US bank account</li>
+<li><code>ACSS_PAYMENTS</code> - direct debit from a Canadian bank account</li>
+<li><code>CHECK_PAYMENTS</code> - checks</li>
+<li><code>MONEYORDER_PAYMENTS</code> - money orders</li>
 <li><code>VENMO_PAYMENTS</code> - Venmo</li>
 <li><code>PAYPAL_PAYMENTS</code> - PayPal</li>
 <li><code>ZELLE_PAYMENTS</code> - Zelle</li>
 <li><code>CASH_APP_PAYMENTS</code> - Cash App</li>
-<li><code>E_TRANSFER_PAYMENTS</code> - E-Transfer</li>
-<li><code>ONLINE_BANKING_PAYMENTS</code> - Online Banking</li>
-<li><code>DEPOSIT</code> - Deposit</li>
-<li><code>OLD_SYSTEM</code> - Imported Balance</li>
-<li><code>OLD_SYSTEM_DEPOSIT</code> - Imported Deposit</li>
-<li><code>DAMAGE</code> - Damage</li>
-<li><code>RETAINED_DEPOSIT</code> - Retained Deposit</li>
-<li><code>BAD_DEBT</code> - Bad Debt</li>
-<li><code>GIVEN_CREDITS</code> - Given Credits</li>
-<li><code>CREDITS</code> - Credits</li>
-<li><code>USED_CREDITS</code> - Used Credits</li>
-<li><code>EXTERNAL_ACCOUNT</code> - External Account</li>
-<li><code>WAIVED_FEES</code> - Waived Fees</li>
-<li><code>WAIVED_DAMAGE</code> - Waived Damage</li>
-<li><code>WAIVED_RENT</code> - Waived Rent</li>
-<li><code>AUCTION</code> - Auctions</li>
-<li><code>EXTERNAL_AUCTION</code> - External Auction</li>
-<li><code>ACCOUNTS_PAYABLE</code> - Accounts Payable</li>
-<li><code>RETAIL_SALES</code> - Retail Sales</li>
+<li><code>E_TRANSFER_PAYMENTS</code> - e-Transfer</li>
+<li><code>ONLINE_BANKING_PAYMENTS</code> - online banking</li>
+<li><code>EXTERNAL_ACCOUNT</code> - a lease balance refunded to the customer by check</li>
 </ul>
 </li>
-<li><code>deferred</code> - <code>true</code> when the line is the deferred part of <code>account</code>: revenue billed in or before the report window for days after it. A deferred line has the same <code>id</code> as the line that recognizes the rest of the charge. When revenue deferred in an earlier period is recognized in the report window, the deferred line reverses it with the opposite <code>debit</code> or <code>credit</code></li>
-<li><code>mappedGlAccount</code> - the mapped GL account for the journal entry, if such a mapping exists for the facility</li>
-<li><code>mappedGlAccountNumber</code> - the mapped GL account number for the journal entry, if such a mapping exists for the facility</li>
-<li><code>taxExempt</code> - a boolean indicating if the journal entry is tax exempt</li>
-<li><code>taxCategory</code> - the tax category for the journal entry, which can be one of the following:
+<li>Liabilities:
+<ul>
+<li><code>PREPAID_RENT</code> - money received before the charges it covers</li>
+<li><code>DEPOSIT</code> - deposits held, such as security deposits and auction cleaning deposits</li>
+<li><code>TAX_STATE</code> - state tax on charges</li>
+<li><code>TAX_LOCAL</code> - local tax on charges</li>
+</ul>
+</li>
+<li>Income:
+<ul>
+<li><code>RENT</code> - rent</li>
+<li><code>INSURANCE</code> - insurance, less any insurance waived</li>
+<li><code>FEES</code> - fees</li>
+<li><code>DAMAGE</code> - damage charges</li>
+<li><code>RETAIL_SALES</code> - merchandise sales</li>
+<li><code>MANAGER_SPECIAL_SALES</code> - Manager Special sales: one-off sales recorded in the Cubby app, such as abandoned goods or surplus equipment</li>
+<li><code>AUCTION</code> - winning bids from unit auctions, less the amount applied to the former tenant's balance</li>
+<li><code>RETAINED_DEPOSIT</code> - deposits kept instead of refunded</li>
+</ul>
+</li>
+<li>Reductions of income:
+<ul>
+<li><code>DISCOUNTS</code> - discounts on charges</li>
+<li><code>WAIVED_RENT</code> - rent waived</li>
+<li><code>WAIVED_FEES</code> - fees waived</li>
+<li><code>WAIVED_DAMAGE</code> - damage charges waived</li>
+</ul>
+</li>
+<li>Expenses:
+<ul>
+<li><code>BAD_DEBT</code> - unpaid balances written off</li>
+<li><code>EXTERNAL_AUCTION</code> - the fee a third-party platform kept from an auction sale</li>
+<li><code>EXTERNAL_MANAGER_SPECIAL</code> - the fee a third-party platform kept from a Manager Special sale</li>
+</ul>
+</li>
+<li>Balances imported from a previous system:
+<ul>
+<li><code>OLD_SYSTEM</code> - the offset to imported unpaid and prepaid balances</li>
+<li><code>OLD_SYSTEM_DEPOSIT</code> - the offset to imported deposits</li>
+</ul>
+</li>
+<li>Customer credits:
+<ul>
+<li><code>GIVEN_CREDITS</code> - credits issued to customers, or applied directly to their balance</li>
+<li><code>CREDITS</code> - credits not used yet</li>
+<li><code>USED_CREDITS</code> - credits applied to charges. The same amount is also in the waived account for the charge, or in <code>INSURANCE</code> for insurance, so count it only once</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><code>deferred</code> - <code>true</code> when the line is the deferred part of <code>account</code>: revenue billed in or before the report window for days after it. When revenue deferred in an earlier period is recognized in the report window, the deferred line reverses it with the opposite <code>debit</code> or <code>credit</code></li>
+<li><code>mappedGlAccount</code> - the name of the GL account that the operator mapped <code>account</code> to. Empty without a mapping</li>
+<li><code>mappedGlAccountNumber</code> - the number of the GL account that the operator mapped <code>account</code> to. Empty without a mapping</li>
+<li><code>taxExempt</code> - <code>true</code> when the customer was marked as tax exempt for this charge</li>
+<li><code>taxCategory</code> - the tax category of the charge. One of the following:
 <ul>
 <li><code>RENT_ENCLOSED_STORAGE</code> - Rent for enclosed storage</li>
 <li><code>RENT_PARKING_SPACE</code> - Rent for parking space</li>
@@ -9210,12 +9523,13 @@ completion can return a task the client never created.</p>
 <li><code>DAMAGE</code> - Damage</li>
 <li><code>DEPOSIT</code> - Deposit</li>
 <li><code>AUCTION</code> - Auction</li>
-<li><code>EXTERNAL_AUCTION</code> - External Auction</li>
+<li><code>EXTERNAL_AUCTION</code> - the fee a third-party platform kept from an auction sale</li>
+<li><code>EXTERNAL_MANAGER_SPECIAL</code> - the fee a third-party platform kept from a Manager Special sale</li>
 </ul>
 </li>
-<li><code>explanation</code> - a description of the journal entry</li>
-<li><code>debit</code> - the debit amount for the journal entry in cents</li>
-<li><code>credit</code> - the credit amount for the journal entry in cents</li>
+<li><code>explanation</code> - what the line is for, such as <code>Move-In Fee $25.0</code></li>
+<li><code>debit</code> - the amount debited, in cents. <code>0</code> on a credit line</li>
+<li><code>credit</code> - the amount credited, in cents. <code>0</code> on a debit line</li>
 </ul>
 <h3 id="aged-receivables-report">Aged Receivables Report</h3>
 <p><code>POST /v1/reports/aged-receivables</code></p>
@@ -9335,7 +9649,7 @@ completion can return a task the client never created.</p>
 }
 </code></pre>
 <p>Generates an aged receivables report for one or more facilities.</p>
-<h3 id="required-properties-83">Required Properties</h3>
+<h3 id="required-properties-86">Required Properties</h3>
 <ul>
 <li><code>facilityIds</code> - an array of facility IDs to generate the report for</li>
 </ul>
@@ -9345,7 +9659,7 @@ completion can return a task the client never created.</p>
 <li><code>expansions</code> - an array of strings which can be used to include additional data in the response; the only supported
 value for this endpoint is <code>charges</code></li>
 </ul>
-<h3 id="response-parameters-26">Response Parameters</h3>
+<h3 id="response-parameters-28">Response Parameters</h3>
 <p>The response contains an array of aged receivable entries, one for each lease with an outstanding balance, each of which contains the following fields:</p>
 <ul>
 <li><code>facilityId</code> - the ID of the facility</li>
@@ -9476,12 +9790,12 @@ only <code>outstandingAmount</code> and <code>range</code> (<code>RANGE_UNKNOWN<
 }
 </code></pre>
 <p>Generates a rent roll report for one or more facilities.</p>
-<h3 id="required-properties-84">Required Properties</h3>
+<h3 id="required-properties-87">Required Properties</h3>
 <ul>
 <li><code>facilityIds</code> - an array of facility IDs to generate the report for</li>
 <li><code>throughDate</code> - the date through which to calculate rent due in <code>YYYY-MM-DD</code> format</li>
 </ul>
-<h3 id="response-parameters-27">Response Parameters</h3>
+<h3 id="response-parameters-29">Response Parameters</h3>
 <p>The response contains an array of rent roll entries, one for each unit, each of which contains the following fields:</p>
 <ul>
 <li><code>facilityId</code> - the ID of the facility</li>
@@ -9600,7 +9914,7 @@ lease's cycle; the two differ only for a lease on a different cycle than its fac
 }
 </code></pre>
 <p>Generates a merchant services disbursements report for one or more facilities over a specified time period. The report includes batch-level settlement summaries and individual transaction details from configured payment providers (Stripe, Payabli).</p>
-<h3 id="required-properties-85">Required Properties</h3>
+<h3 id="required-properties-88">Required Properties</h3>
 <ul>
 <li><code>facilityIds</code> - an array of facility IDs to generate the report for</li>
 <li><code>startDate</code> - the start date for the report in <code>YYYY-MM-DD</code> format</li>
@@ -9611,7 +9925,7 @@ lease's cycle; the two differ only for a lease on a different cycle than its fac
 </ul>
 </li>
 </ul>
-<h3 id="response-parameters-28">Response Parameters</h3>
+<h3 id="response-parameters-30">Response Parameters</h3>
 <p>The response contains two arrays: <code>batches</code> and <code>transactions</code>. Fields that are not applicable are omitted from the response.</p>
 <h4 id="batches">Batches</h4>
 <p>Each batch entry represents a settlement batch from a payment provider:</p>
@@ -9735,7 +10049,7 @@ Cubby, for example.</li>
 }
 </code></pre>
 <p>Search for storefront-visible facilities by facility or organization</p>
-<h3 id="required-properties-86">Required Properties</h3>
+<h3 id="required-properties-89">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending neither, or both, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>facilityId</code> - limits results to a specific facility</li>
@@ -9825,7 +10139,7 @@ from your own site, create a lead with <a href="#leads-create">Leads Create</a>.
 (<code>customerId</code> or a <code>customer</code> object), <code>source</code> set to <code>WAITLIST_FORM</code>, <code>pricingGroupId</code> and
 <code>targetMoveInDate</code>. The lead triggers the same new-lead notification as a storefront sign-up.
 <a href="#leads-search">Leads Search</a> reports its <code>origin</code> as <code>API</code>.</p>
-<h3 id="required-properties-87">Required Properties</h3>
+<h3 id="required-properties-90">Required Properties</h3>
 <p>Exactly one of the following must be provided. Sending neither, or both, is rejected with a <code>403</code>.</p>
 <ul>
 <li><code>pricingGroupId</code> - limits results to a specific pricing group</li>
@@ -9836,7 +10150,7 @@ from your own site, create a lead with <a href="#leads-create">Leads Create</a>.
 <li><code>expansions</code> - an array of strings which can be used to include additional data in the response; supported for this
 endpoint are <code>discounts</code></li>
 </ul>
-<h3 id="response-parameters-29">Response Parameters</h3>
+<h3 id="response-parameters-31">Response Parameters</h3>
 <ul>
 <li><code>price</code> - the price in cents (integer). For a value-pricing unit type whose tiers show on the storefront, it starts
 from the cheapest tier on offer, not from the web rate</li>
@@ -9872,7 +10186,7 @@ allows overbooking). It is <code>false</code> exactly when <code>rentableUnits</
 }
 </code></pre>
 <p>Sends an SMS message to a customer</p>
-<h3 id="required-properties-88">Required Properties</h3>
+<h3 id="required-properties-91">Required Properties</h3>
 <ul>
 <li><code>customerId</code> - the ID of the customer to send the message to</li>
 <li><code>facilityId</code> - the ID of the facility to send the message from</li>
@@ -9942,7 +10256,7 @@ name. The links expire 7 days after the email is sent.</p>
   --form <span class="hljs-string">&#x27;attachments=@invoice.pdf&#x27;</span> \
   --form <span class="hljs-string">&#x27;attachments=@receipt.pdf&#x27;</span>
 </code></pre>
-<h3 id="required-properties-89">Required Properties</h3>
+<h3 id="required-properties-92">Required Properties</h3>
 <p>The following fields belong inside the JSON <code>request</code> part:</p>
 <ul>
 <li><code>customerId</code> - the ID of the customer to send the message to</li>
