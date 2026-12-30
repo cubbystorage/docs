@@ -1474,10 +1474,6 @@ var n=this.pipeline.run(e.tokenizer(t)),r=new e.Vector,i=[],o=this._fields.reduc
                   </li>
                 
                   <li>
-                    <a href="#access-to-pii" class="toc-h2 toc-link" data-title="Access to PII">Access to PII</a>
-                  </li>
-                
-                  <li>
                     <a href="#roles" class="toc-h2 toc-link" data-title="Roles">Roles</a>
                   </li>
                 
@@ -1827,36 +1823,30 @@ be retrieved <em>in addition to</em> the base entity returned by the endpoint.</
 <p>Expansions are not expanded in-line, but are provided as auxiliary arrays which can easily be combined by using the
 embedded entity IDs.</p>
 <h2 id="authentication">Authentication</h2>
-<p>API credentials conceptually attach to the <em>Organization</em> concept, and
-has access to all resources (managers, facilities, customers, leases) visible
-to the Organization.</p>
+<p>API credentials conceptually attach to the <em>Organization</em> concept. The <a href="#roles">roles</a> granted to an API key decide
+which endpoints it can use, and whether it can use them for the whole Organization or for specific facilities only.</p>
 <p>Authentication is done via an API key, which is passed in the <code>Authorization</code> header.
 Example via curl:</p>
 <pre class="highlight tab tab-shell"><code>curl -X ‘POST’ https://api.cubbystorage.com/v1/organizations/search -H ‘accept: */*’ -H ‘Authorization: Bearer b73c7e4d-81f2-49e3-bbca-9a6fbd321d56’ -H <span class="hljs-string">&quot;Content-Type: application/json&quot;</span> -d ‘{<span class="hljs-string">&quot;where&quot;</span>: {}}’
 </code></pre>
 <p>In order to obtain an API key, please contact <a href="mailto:support@cubbystorage.com">support@cubbystorage.com</a>.</p>
 <p>Treat your API key like a password - because that’s what it is!</p>
-<h2 id="access-to-pii">Access to PII</h2>
-<p>Access to Personally Identifiable Information (PII) is restricted to authorized users only.  If your API key does not have access to PII, all PII fields will be skipped in API responses.  PII fields include:</p>
-<ul>
-<li>Customer names</li>
-<li>Customer addresses</li>
-<li>Customer phone numbers</li>
-<li>Customer email addresses</li>
-<li>Customer date of birth</li>
-<li>Customer ID numbers</li>
-<li>Customer communication preferences</li>
-<li>Alternative contact names</li>
-<li>Alternative contact phone numbers</li>
-<li>Alternative contact email addresses</li>
-<li>Vehicle license numbers</li>
-<li>Vehicle states</li>
-<li>Links to download lease documents (<code>downloadUrl</code> is <code>null</code>)</li>
-</ul>
 <h2 id="roles">Roles</h2>
-<p>API keys are issued with a specific role that determines which endpoints and operations are accessible. The following roles are available:</p>
+<p>The roles granted to an API key determine which endpoints and operations it can use, and whether responses include
+personal information.</p>
+<ul>
+<li><strong>A key can hold several roles.</strong> It can then do everything that any of them allows.</li>
+<li><strong>A role is granted for the whole organization or for specific facilities.</strong></li>
+<li><strong>Personal information needs its own role.</strong> Of the roles below, only <a href="#personal-information">Personal Information</a>
+and <a href="#all">All</a> return customer names, contact details and other personal information. A key that needs them holds
+Personal Information in addition to a role such as <a href="#manager">Manager</a> or <a href="#search">Search</a>.</li>
+</ul>
+<p>To change the roles of an API key, please contact <a href="mailto:support@cubbystorage.com">support@cubbystorage.com</a>.</p>
+<p>The following roles are available:</p>
 <h3 id="manager">Manager</h3>
-<p>The most comprehensive role, intended for integrations that need full operational control. Grants read and write access to nearly all resources, including managing leases, customers, leads, payments, units, coverage, auctions, delinquency exemptions, notes, tasks, pricing groups, and reports. Also provides read access to access codes, discounts, facilities, facility groups, ledgers, managers, organizations, payment methods, and products.</p>
+<p>Intended for integrations that need full operational control. Grants read and write access to nearly all resources, including managing leases, customers, leads, payments, units, coverage, auctions, delinquency exemptions, notes, tasks, pricing groups, and reports. Also provides read access to access codes, discounts, facilities, facility groups, ledgers, managers, organizations, payment methods, and products.</p>
+<p>It does not include customers' personal information, locks, sending messages, the storefront endpoints, or waiving
+charges, issuing credits, writing off balances and issuing refunds. Each of these has its own role below.</p>
 <p><strong>Endpoints:</strong></p>
 <table>
 <thead>
@@ -1891,6 +1881,10 @@ Example via curl:</p>
 <td><code>search</code>, <code>create</code>, <code>update</code>, <code>cancel</code></td>
 </tr>
 <tr>
+<td>Discount Strategies</td>
+<td><code>search</code></td>
+</tr>
+<tr>
 <td>Discounts</td>
 <td><code>search</code></td>
 </tr>
@@ -1908,7 +1902,7 @@ Example via curl:</p>
 </tr>
 <tr>
 <td>Leases</td>
-<td><code>search</code>, <code>create</code>, <code>checkout</code>, <code>cancel-lease</code>, <code>schedule-move-out</code>, <code>update-scheduled-move-out</code>, <code>preview-charges</code>, <code>get-move-in-charges</code>, <code>get-upsells</code>, <code>make-payment</code>, <code>add-charge</code>, <code>add-upsell</code>, <code>remove-upsell</code>, <code>get-payment-link</code>, <code>enable-auto-pay</code>, <code>disable-auto-pay</code>, <code>update-alternative-contacts</code>, <code>get-rent-change-schedules</code>, <code>change-rents</code>, <code>update-rent-changes</code>, <code>cancel-rent-changes</code>, <code>get-compliances</code>, <code>get-documents</code></td>
+<td><code>search</code>, <code>create</code>, <code>checkout</code>, <code>cancel-lease</code>, <code>schedule-move-out</code>, <code>update-scheduled-move-out</code>, <code>preview-charges</code>, <code>get-move-in-charges</code>, <code>get-upsells</code>, <code>make-payment</code>, <code>add-charge</code>, <code>add-upsell</code>, <code>remove-upsell</code>, <code>get-payment-link</code>, <code>enable-auto-pay</code>, <code>disable-auto-pay</code>, <code>update-alternative-contacts</code>, <code>get-rent-change-schedules</code>, <code>change-rents</code>, <code>update-rent-changes</code>, <code>cancel-rent-changes</code>, <code>get-compliances</code>, <code>get-documents</code>, <code>get-documents-link</code></td>
 </tr>
 <tr>
 <td>Ledgers</td>
@@ -1989,6 +1983,10 @@ Example via curl:</p>
 </tr>
 <tr>
 <td>Delinquency Exemptions</td>
+<td><code>search</code></td>
+</tr>
+<tr>
+<td>Discount Strategies</td>
 <td><code>search</code></td>
 </tr>
 <tr>
@@ -2223,7 +2221,7 @@ Example via curl:</p>
 <p>Allows waiving charges, issuing credits, writing off balances and issuing refunds, for operators that approve these
 in their own systems first. Waives and credits are applied without an approval step in Cubby. Write-offs and refunds
 are applied at once or sent to Cubby's approval queue, as each request's <code>bypassApproval</code> chooses. None of the roles
-above includes it, so it must be granted to an API key on purpose; only a key holding all API permissions has it
+above includes it, so it must be granted to an API key on purpose; only a key holding the <a href="#all">All</a> role has it
 already. Combine it with a role that can search ledgers, leases and payments, such as Manager or Search, to read the
 amounts these endpoints check.</p>
 <p><strong>Endpoints:</strong></p>
@@ -2245,6 +2243,32 @@ amounts these endpoints check.</p>
 </tr>
 </tbody>
 </table>
+<h3 id="personal-information">Personal Information</h3>
+<p>Adds customers' personally identifiable information (PII) to the responses of endpoints that the key can already use.
+It grants no endpoints of its own, so combine it with a role that does, such as <a href="#manager">Manager</a>, <a href="#search">Search</a>
+or <a href="#report">Report</a>, and have it granted for the same organization or facilities.</p>
+<p>Without this role or <a href="#all">All</a>, requests still succeed, but the PII is left out of the response. If customers come
+back without a name or contact details, the API key most likely lacks this role.</p>
+<p><strong>Information that requires this role:</strong></p>
+<ul>
+<li>Customer names, including in reports</li>
+<li>Customer company names</li>
+<li>Customer addresses</li>
+<li>Customer phone numbers</li>
+<li>Customer email addresses</li>
+<li>Customer date of birth</li>
+<li>Customer ID types and numbers</li>
+<li>Customer communication preferences</li>
+<li>Alternative contacts, with their names, phone numbers and email addresses</li>
+<li>Vehicle license numbers</li>
+<li>Vehicle states</li>
+<li>Links to download lease documents (<code>downloadUrl</code> is <code>null</code>)</li>
+</ul>
+<h3 id="all">All</h3>
+<p>Grants everything that the other roles in this section grant, including <a href="#personal-information">Personal Information</a>
+and <a href="#credits-and-waives">Credits and Waives</a>. A key with this role can read all customer PII, charge customers, waive
+charges and issue refunds, so prefer a combination of narrower roles when the integration does not need all of it.</p>
+<p><strong>Endpoints:</strong> every endpoint listed for the other roles.</p>
 <hr>
 <h1 id="upcoming-changes">Upcoming Changes</h1>
 <p>Notable changes that are planned but not yet released. When a change ships, it moves to the <a href="#changelog">Changelog</a>.</p>
@@ -2275,6 +2299,7 @@ fee of any amount to a lease's ledger. New endpoints <code>POST /v1/leases/add-u
 lease, priced against its rent. The new endpoints are available to the <a href="#manager">Manager</a> role. See <a href="#add-charge">Add Charge</a>,
 <a href="#add-upsell">Add Upsell</a>, <a href="#remove-upsell">Remove Upsell</a> and <a href="#get-upsells">Get Upsells</a>.</li>
 <li><strong>Auctions Search: lien cancellation details</strong> — Auctioned leases on <code>POST /v1/auctions/search</code> with <code>status</code> <code>CANCELLED</code> now carry <code>lienEndDate</code>, <code>cancellationReason</code> (<code>MANUAL</code>, <code>LEASE_PAID</code> or <code>RESCHEDULED</code>), <code>cancellationReasonNote</code> and <code>cancelledBy</code>. <code>POST /v1/auctions/cancel-lien</code> accepts an optional <code>note</code>. See <a href="#auctions-search">Auctions Search</a> and <a href="#cancel-lien-process">Cancel lien process</a>.</li>
+<li><strong>Documentation: Personal Information and All roles</strong> — The <a href="#roles">Roles</a> section now documents the <a href="#personal-information">Personal Information</a> role, which an API key needs to receive customer PII, and the <a href="#all">All</a> role. &quot;Access to PII&quot; is now part of Personal Information. The role tables now list <code>POST /v1/discount-strategies/search</code>, available to the <a href="#manager">Manager</a> and <a href="#search">Search</a> roles, and <code>POST /v1/leases/get-documents-link</code>, available to the Manager role. The behavior of the API is unchanged.</li>
 <li><strong>Accrual General Ledger Report: daily accrual and <code>deferred</code></strong> — <code>POST /v1/reports/general-ledger/accrual</code> accepts an optional <code>useDailyAccrualAllocation</code>. When <code>true</code>, charges that cover a service period are recognized day by day, and the days after the report window are returned as deferred, as the Cubby app's Accrual General Ledger report does with &quot;Use daily accrual allocation&quot;. Every line now carries <code>deferred</code>, <code>true</code> for the deferred part of its <code>account</code>, so recognized and deferred revenue can be told apart without a GL mapping. See <a href="#general-ledger-accrual-based-report">General Ledger Accrual Based Report</a>.</li>
 <li><strong>Get Documents</strong> — New endpoint <code>POST /v1/leases/get-documents</code> lists a lease's documents, archived ones and those still waiting for the customer's signature included, each with its <code>name</code>, <code>type</code>, <code>status</code>, <code>archived</code> flag and <code>createdAt</code>. A stored document carries a <code>downloadUrl</code> to its file, valid for 15 minutes; it is <code>null</code> for an API key without access to PII. The images of the customer's ID are not listed. See <a href="#get-documents">Get Documents</a>.</li>
 <li><strong>Leases Get Compliances: read access</strong> — <code>POST /v1/leases/get-compliances</code> now accepts API keys with read access to leases, such as the Search and Coverages roles. It used to require permission to manage leases. See <a href="#leases-get-compliances">Leases Get Compliances</a>.</li>
@@ -4037,7 +4062,8 @@ across a portfolio, so a customer renting unit <code>A117</code> at two faciliti
 <h3 id="communication-preferences">Communication Preferences</h3>
 <p>Every customer object carries a <code>communicationPreferences</code> object recording, per channel, the contact preference Cubby
 holds for that customer. It requires no expansion — a customer who has never expressed a preference is treated as opted
-in to everything. It is PII, so it is skipped for API keys without PII access (see <a href="#access-to-pii">Access to PII</a>).</p>
+in to everything. It is PII, so it is skipped for API keys without the
+<a href="#personal-information">Personal Information</a> role.</p>
 <p>It contains one object per channel — <code>sms</code> and <code>email</code> — each with the same three fields:</p>
 <ul>
 <li><code>marketing</code> - whether the customer accepts promotional messages on that channel</li>
@@ -6013,7 +6039,7 @@ and are not listed. To send the customer a link where they can view and sign the
 <li><code>createdAt</code> - when the document was added to the lease or, for a signed document, when it was stored</li>
 <li><code>downloadUrl</code> - a link to download the document's file, valid for 15 minutes; request the documents again for a
 new link. <code>null</code> while the document has no file yet, such as one waiting for the customer's signature, and for an
-API key without access to PII</li>
+API key without the <a href="#personal-information">Personal Information</a> role</li>
 <li><code>addenda</code> - the addenda signed together with the document, in the same shape</li>
 </ul>
 </li>
