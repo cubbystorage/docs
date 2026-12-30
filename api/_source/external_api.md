@@ -151,9 +151,8 @@ embedded entity IDs.
 
 ## Authentication
 
-API credentials conceptually attach to the *Organization* concept, and
-has access to all resources (managers, facilities, customers, leases) visible
-to the Organization.
+API credentials conceptually attach to the *Organization* concept. The [roles](#roles) granted to an API key decide
+which endpoints it can use, and whether it can use them for the whole Organization or for specific facilities only.
 
 Authentication is done via an API key, which is passed in the `Authorization` header.
 Example via curl:
@@ -166,31 +165,27 @@ In order to obtain an API key, please contact support@cubbystorage.com.
 
 Treat your API key like a password - because that’s what it is!
 
-## Access to PII
-
-Access to Personally Identifiable Information (PII) is restricted to authorized users only.  If your API key does not have access to PII, all PII fields will be skipped in API responses.  PII fields include:
-
-* Customer names
-* Customer addresses
-* Customer phone numbers
-* Customer email addresses
-* Customer date of birth
-* Customer ID numbers
-* Customer communication preferences
-* Alternative contact names
-* Alternative contact phone numbers
-* Alternative contact email addresses
-* Vehicle license numbers
-* Vehicle states
-* Links to download lease documents (`downloadUrl` is `null`)
-
 ## Roles
 
-API keys are issued with a specific role that determines which endpoints and operations are accessible. The following roles are available:
+The roles granted to an API key determine which endpoints and operations it can use, and whether responses include
+personal information.
+
+* **A key can hold several roles.** It can then do everything that any of them allows.
+* **A role is granted for the whole organization or for specific facilities.**
+* **Personal information needs its own role.** Of the roles below, only [Personal Information](#personal-information)
+  and [All](#all) return customer names, contact details and other personal information. A key that needs them holds
+  Personal Information in addition to a role such as [Manager](#manager) or [Search](#search).
+
+To change the roles of an API key, please contact support@cubbystorage.com.
+
+The following roles are available:
 
 ### Manager
 
-The most comprehensive role, intended for integrations that need full operational control. Grants read and write access to nearly all resources, including managing leases, customers, leads, payments, units, coverage, auctions, delinquency exemptions, notes, tasks, pricing groups, and reports. Also provides read access to access codes, discounts, facilities, facility groups, ledgers, managers, organizations, payment methods, and products.
+Intended for integrations that need full operational control. Grants read and write access to nearly all resources, including managing leases, customers, leads, payments, units, coverage, auctions, delinquency exemptions, notes, tasks, pricing groups, and reports. Also provides read access to access codes, discounts, facilities, facility groups, ledgers, managers, organizations, payment methods, and products.
+
+It does not include customers' personal information, locks, sending messages, the storefront endpoints, or waiving
+charges, issuing credits, writing off balances and issuing refunds. Each of these has its own role below.
 
 **Endpoints:**
 
@@ -202,11 +197,12 @@ The most comprehensive role, intended for integrations that need full operationa
 | Coverage Levels | `search` |
 | Customers | `search`, `update` |
 | Delinquency Exemptions | `search`, `create`, `update`, `cancel` |
+| Discount Strategies | `search` |
 | Discounts | `search` |
 | Facilities | `search` |
 | Facility Groups | `search` |
 | Leads | `search`, `create`, `update`, `get-checkout-link` |
-| Leases | `search`, `create`, `checkout`, `cancel-lease`, `schedule-move-out`, `update-scheduled-move-out`, `preview-charges`, `get-move-in-charges`, `get-upsells`, `make-payment`, `add-charge`, `add-upsell`, `remove-upsell`, `get-payment-link`, `enable-auto-pay`, `disable-auto-pay`, `update-alternative-contacts`, `get-rent-change-schedules`, `change-rents`, `update-rent-changes`, `cancel-rent-changes`, `get-compliances`, `get-documents` |
+| Leases | `search`, `create`, `checkout`, `cancel-lease`, `schedule-move-out`, `update-scheduled-move-out`, `preview-charges`, `get-move-in-charges`, `get-upsells`, `make-payment`, `add-charge`, `add-upsell`, `remove-upsell`, `get-payment-link`, `enable-auto-pay`, `disable-auto-pay`, `update-alternative-contacts`, `get-rent-change-schedules`, `change-rents`, `update-rent-changes`, `cancel-rent-changes`, `get-compliances`, `get-documents`, `get-documents-link` |
 | Ledgers | `search` |
 | Managers | `search` |
 | Notes | `search`, `create` |
@@ -233,6 +229,7 @@ A read-only role for integrations that need to query data without making changes
 | Coverage Levels | `search` |
 | Customers | `search` |
 | Delinquency Exemptions | `search` |
+| Discount Strategies | `search` |
 | Discounts | `search` |
 | Facilities | `search` |
 | Facility Groups | `search` |
@@ -330,7 +327,7 @@ For smart lock integrations. Grants the ability to manage locks — register, at
 Allows waiving charges, issuing credits, writing off balances and issuing refunds, for operators that approve these
 in their own systems first. Waives and credits are applied without an approval step in Cubby. Write-offs and refunds
 are applied at once or sent to Cubby's approval queue, as each request's `bypassApproval` chooses. None of the roles
-above includes it, so it must be granted to an API key on purpose; only a key holding all API permissions has it
+above includes it, so it must be granted to an API key on purpose; only a key holding the [All](#all) role has it
 already. Combine it with a role that can search ledgers, leases and payments, such as Manager or Search, to read the
 amounts these endpoints check.
 
@@ -340,6 +337,38 @@ amounts these endpoints check.
 |----------|-----------|
 | Leases | `waive-charge`, `issue-credit`, `write-off-balance`, `refund-balance` |
 | Payments | `refund` |
+
+### Personal Information
+
+Adds customers' personally identifiable information (PII) to the responses of endpoints that the key can already use.
+It grants no endpoints of its own, so combine it with a role that does, such as [Manager](#manager), [Search](#search)
+or [Report](#report), and have it granted for the same organization or facilities.
+
+Without this role or [All](#all), requests still succeed, but the PII is left out of the response. If customers come
+back without a name or contact details, the API key most likely lacks this role.
+
+**Information that requires this role:**
+
+* Customer names, including in reports
+* Customer company names
+* Customer addresses
+* Customer phone numbers
+* Customer email addresses
+* Customer date of birth
+* Customer ID types and numbers
+* Customer communication preferences
+* Alternative contacts, with their names, phone numbers and email addresses
+* Vehicle license numbers
+* Vehicle states
+* Links to download lease documents (`downloadUrl` is `null`)
+
+### All
+
+Grants everything that the other roles in this section grant, including [Personal Information](#personal-information)
+and [Credits and Waives](#credits-and-waives). A key with this role can read all customer PII, charge customers, waive
+charges and issue refunds, so prefer a combination of narrower roles when the integration does not need all of it.
+
+**Endpoints:** every endpoint listed for the other roles.
 
 ---
 
@@ -374,6 +403,7 @@ Notable changes that are planned but not yet released. When a change ships, it m
   lease, priced against its rent. The new endpoints are available to the [Manager](#manager) role. See [Add Charge](#add-charge),
   [Add Upsell](#add-upsell), [Remove Upsell](#remove-upsell) and [Get Upsells](#get-upsells).
 * **Auctions Search: lien cancellation details** — Auctioned leases on `POST /v1/auctions/search` with `status` `CANCELLED` now carry `lienEndDate`, `cancellationReason` (`MANUAL`, `LEASE_PAID` or `RESCHEDULED`), `cancellationReasonNote` and `cancelledBy`. `POST /v1/auctions/cancel-lien` accepts an optional `note`. See [Auctions Search](#auctions-search) and [Cancel lien process](#cancel-lien-process).
+* **Documentation: Personal Information and All roles** — The [Roles](#roles) section now documents the [Personal Information](#personal-information) role, which an API key needs to receive customer PII, and the [All](#all) role. "Access to PII" is now part of Personal Information. The role tables now list `POST /v1/discount-strategies/search`, available to the [Manager](#manager) and [Search](#search) roles, and `POST /v1/leases/get-documents-link`, available to the Manager role. The behavior of the API is unchanged.
 * **Accrual General Ledger Report: daily accrual and `deferred`** — `POST /v1/reports/general-ledger/accrual` accepts an optional `useDailyAccrualAllocation`. When `true`, charges that cover a service period are recognized day by day, and the days after the report window are returned as deferred, as the Cubby app's Accrual General Ledger report does with "Use daily accrual allocation". Every line now carries `deferred`, `true` for the deferred part of its `account`, so recognized and deferred revenue can be told apart without a GL mapping. See [General Ledger Accrual Based Report](#general-ledger-accrual-based-report).
 * **Get Documents** — New endpoint `POST /v1/leases/get-documents` lists a lease's documents, archived ones and those still waiting for the customer's signature included, each with its `name`, `type`, `status`, `archived` flag and `createdAt`. A stored document carries a `downloadUrl` to its file, valid for 15 minutes; it is `null` for an API key without access to PII. The images of the customer's ID are not listed. See [Get Documents](#get-documents).
 * **Leases Get Compliances: read access** — `POST /v1/leases/get-compliances` now accepts API keys with read access to leases, such as the Search and Coverages roles. It used to require permission to manage leases. See [Leases Get Compliances](#leases-get-compliances).
@@ -2165,7 +2195,8 @@ across a portfolio, so a customer renting unit `A117` at two facilities has `A11
 
 Every customer object carries a `communicationPreferences` object recording, per channel, the contact preference Cubby
 holds for that customer. It requires no expansion — a customer who has never expressed a preference is treated as opted
-in to everything. It is PII, so it is skipped for API keys without PII access (see [Access to PII](#access-to-pii)).
+in to everything. It is PII, so it is skipped for API keys without the
+[Personal Information](#personal-information) role.
 
 It contains one object per channel — `sms` and `email` — each with the same three fields:
 
@@ -4099,7 +4130,7 @@ and are not listed. To send the customer a link where they can view and sign the
   * `createdAt` - when the document was added to the lease or, for a signed document, when it was stored
   * `downloadUrl` - a link to download the document's file, valid for 15 minutes; request the documents again for a
     new link. `null` while the document has no file yet, such as one waiting for the customer's signature, and for an
-    API key without access to PII
+    API key without the [Personal Information](#personal-information) role
   * `addenda` - the addenda signed together with the document, in the same shape
 
 ### Document Lifecycle
