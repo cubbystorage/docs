@@ -192,6 +192,7 @@ charges, issuing credits, writing off balances and issuing refunds. Each of thes
 | Resource | Endpoints |
 |----------|-----------|
 | Access Codes | `search`, `check` |
+| Access Logs | `create` |
 | Auctions | `search`, `create`, `start-lien`, `cancel-lien`, `settle`, `complete` |
 | Coverage | `search`, `enroll`, `unenroll`, `cancel-coverage-change`, `add-private-policy`, `remove-private-policy`, `download-private-policy`, `approve-private-policy`, `reject-private-policy` |
 | Coverage Levels | `search` |
@@ -209,7 +210,7 @@ charges, issuing credits, writing off balances and issuing refunds. Each of thes
 | Organizations | `search` |
 | Payment Methods | `search`, `create`, `delete` |
 | Payments | `search` |
-| Pricing Groups | `search`, `change-rates`, `update-discount-strategies`, `find-unit-for-tier` |
+| Pricing Groups | `search`, `change-rates`, `set-tier-prices`, `clear-tier-prices`, `update-discount-strategies`, `find-unit-for-tier` |
 | Products | `search` |
 | Reports | `general-ledger/cash`, `general-ledger/accrual`, `aged-receivables`, `rent-roll`, `merchant-services-disbursements` |
 | Tasks | `search`, `create`, `update` |
@@ -386,11 +387,17 @@ Notable changes that are planned but not yet released. When a change ships, it m
 
 ## December 2026
 
+* **Access logs: upload gate access logs** — New endpoint `POST /v1/access-logs/create` stores entries from your own gate system, up to 500 per request, for a facility whose gate system is set up in Cubby as Custom Solution. Entries are matched to customers and vendors by access code and show in Cubby like those of any connected gate. It is available to the [Manager](#manager) role. See [Access Logs Create](#access-logs-create).
+* **Payment and documents links: ended leases are rejected** — `POST /v1/leases/get-documents-link` and
+  `POST /v1/leases/get-payment-link` now reject a lease that has ended with a `400`. A payment link is rejected when
+  any lease in `leaseIds` has ended, and the error lists those leases. An ended lease has a `moveOutDate` on
+  `POST /v1/leases/search`. See [Get Payment Link](#get-payment-link) and [Get Documents Link](#get-documents-link).
 * **Make Payment: online payment restrictions** — `POST /v1/leases/make-payment` now enforces the two restrictions the tenant portal already enforces. A payment is rejected with a `400`, and nothing is charged, when staff have blocked the customer from paying online with the `methodType` of the saved payment method or of `payment` (error `Online payments with this payment method are blocked for this customer. Staff can still take the payment.`), or when the lease is in an active lien or auction and its lease configuration restricts tenant payments from the lien or auction stage (error `Online payments are unavailable due to an active lien or auction process. Please contact the facility for assistance.`). Payments that neither restriction covers are unchanged. See [Make Payment](#make-payment).
 * **Payments: pay with a card not stored in Cubby, and delete saved payment methods** — `POST /v1/leases/make-payment` accepts a `payment` object in place of `paymentMethodId`: a card or bank account tokenized for this payment only, with the same fields as `payment` on [Checkout](#checkout) apart from `amount`. Cubby charges it once, does not store it as a payment method, and charges no credit-card processing fee on it. New endpoint `POST /v1/payment-methods/delete` removes a customer's saved payment method from Cubby, including their only one. See [Make Payment](#make-payment) and [Delete Payment Method](#delete-payment-method).
 * **Products Search: fractional `quantity`** — Products can now be stocked in fractions, such as 2.75 gallons. For such a product, `quantity` on `POST /v1/products/search` has up to two decimals, such as `2.75`. Whole stock is still returned as a whole number, such as `3`. Merchandise sold through the API is still bought in whole units. See [Products Search](#products-search).
+* **Create Payment Method: `facilityId` attributes setup fees** — Cubby now also uses the optional `facilityId` of `POST /v1/payment-methods/create` to attribute the payment provider's fees for saving the method to that facility, so a client that is invoiced per facility must send it. See [Create Payment Method](#create-payment-method).
 * **Products Search: `channelAvailability`** — Product objects returned by `POST /v1/products/search` now carry `channelAvailability`, the channels the operator sells the product through: `ALL` for every channel, including your website, or `CUBBY_ONLY` for sales through Cubby only. Every assigned product is still returned, whatever its channel availability, and Get Move-In Charges and Checkout accept a `CUBBY_ONLY` product like any other, so filtering is up to you. It is `null` when the organization does not use channel availability. If your client parses product objects strictly, add the new property. See [Products Search](#products-search).
-* **Rent changes: schedule on any billing date up to 12 months ahead, and edit scheduled rent changes** — `POST /v1/leases/change-rents` accepts any of the lease's billing dates as `rentChangeDate`, from the default date up to 12 months from today, and no date after a scheduled move-out. `POST /v1/leases/get-rent-change-schedules` returns a new `rentChangeDates` list of those dates. The new endpoint `POST /v1/leases/update-rent-changes` changes the amount and date of a scheduled rent change; after a notice was sent, Cubby emails a replacement notice at the next send, and a higher amount needs full notice. See [Leases Get Rent Change Schedules](#leases-get-rent-change-schedules), [Leases Change Rents](#leases-change-rents) and [Leases Update Rent Changes](#leases-update-rent-changes).
+* **Rent changes: schedule on any billing date up to 12 months ahead, and edit scheduled rent changes** — `POST /v1/leases/change-rents` accepts any of the lease's billing dates as `rentChangeDate`, from the default date up to 12 months from today. `POST /v1/leases/get-rent-change-schedules` returns a new `rentChangeDates` list of those dates. The new endpoint `POST /v1/leases/update-rent-changes` changes the amount and date of a scheduled rent change; after a notice was sent, Cubby emails a replacement notice at the next send, and a higher amount needs full notice. See [Leases Get Rent Change Schedules](#leases-get-rent-change-schedules), [Leases Change Rents](#leases-change-rents) and [Leases Update Rent Changes](#leases-update-rent-changes).
 * **Payments: online charges under one currency unit are rejected** — `POST /v1/leases/make-payment` and `POST /v1/leases/checkout` reject a card, `ACH` or `ACSS` charge of less than one unit of the facility currency (`100` cents, so `$1.00` or `CA$1.00`) with a `400` and error code `8104` before anything reaches the payment processor. See [Make Payment](#make-payment).
 * **Payment Methods Create: optional `facilityId`** — `POST /v1/payment-methods/create` accepts an optional `facilityId`, the facility the customer will use the payment method at. When a card is saved for a Stripe facility, the bank shows the $0 check that verifies the card under the facility's name instead of Cubby's. A facility outside the customer's organization, or one your key cannot manage, is rejected with a `403`. Requests without `facilityId` are unchanged, and the card can still be charged at any of the customer's facilities. Bank accounts are not affected. See [Create Payment Method](#create-payment-method).
 * **Access codes: `disabledReasons`** — Access codes on `POST /v1/access-codes/search` and on the `accessCode` expansion of `POST /v1/leases/search` now carry `disabledReasons`, which explains why a code is disabled, such as an unpaid balance or an unsigned lease. See [Access Codes Search](#access-codes-search).
@@ -408,7 +415,9 @@ Notable changes that are planned but not yet released. When a change ships, it m
 * **Get Documents** — New endpoint `POST /v1/leases/get-documents` lists a lease's documents, archived ones and those still waiting for the customer's signature included, each with its `name`, `type`, `status`, `archived` flag and `createdAt`. A stored document carries a `downloadUrl` to its file, valid for 15 minutes; it is `null` for an API key without access to PII. The images of the customer's ID are not listed. See [Get Documents](#get-documents).
 * **Leases Get Compliances: read access** — `POST /v1/leases/get-compliances` now accepts API keys with read access to leases, such as the Search and Coverages roles. It used to require permission to manage leases. See [Leases Get Compliances](#leases-get-compliances).
 * **Checkout: customers blocked from paying online** — Staff can now block a customer from paying online by card, by bank transfer, or both. `POST /v1/leases/checkout` for an existing customer with a block on the requested `methodType` is rejected with a `400` and the error `Online payments with this payment method are blocked for this customer. Staff can still take the payment.` The customer is the one named by `customerId`, or the customer of the lead or reservation the rental would use. The rejection comes before any lead is created or anything is charged, so nothing is left behind. A `methodType` that is not blocked still goes through, and requests that send new customer details are unchanged. See [Checkout](#checkout).
+* **Pricing groups: set and clear explicit tier prices** — New endpoint `POST /v1/pricing-groups/set-tier-prices` sets exact Good, Better and Best prices for up to 1,000 pricing groups. Good becomes the web rate, and Better and Best replace the prices calculated from the strategy. New endpoint `POST /v1/pricing-groups/clear-tier-prices` removes Better and Best. Pricing groups with explicit prices carry `tierPriceOverride`, and `tierWebRates` returns the prices in effect on `APPROVED` groups. Available to the [Manager](#manager) role. See [Pricing Groups Set Tier Prices](#pricing-groups-set-tier-prices) and [Pricing Groups Clear Tier Prices](#pricing-groups-clear-tier-prices).
 * **Leases: `autoPayRequired`** — Lease objects returned by the API, including `POST /v1/leases/search` and the lease expansions of the customers, units and auctions searches, now carry `autoPayRequired`, `true` when the lease requires AutoPay because it moved in through a storefront set to "Required" or was marked when its facility was imported. See [Leases Search](#leases-search).
+* **General Ledger reports: `EXTERNAL_MANAGER_SPECIAL`** — The [General Ledger Cash Based Report](#general-ledger-cash-based-report) and the [General Ledger Accrual Based Report](#general-ledger-accrual-based-report) can return a new `account`, `EXTERNAL_MANAGER_SPECIAL`: the fee a third-party platform kept from a Manager Special sale. The sale itself is in `MANAGER_SPECIAL_SALES`, at its full amount. In the accrual report, `EXTERNAL_MANAGER_SPECIAL` is also a `taxCategory`.
 * **Coverage: private policy document on leases** — Lease objects returned by `POST /v1/leases/search` now carry `privatePolicyDocument`, the customer's proof of their own insurance, with its `status` (`PENDING_APPROVAL`, `APPROVED` or `REJECTED`) and `uploadedAt`. See [Leases Search](#leases-search).
 * **Coverage: approve or reject a private policy document** — New endpoints `POST /v1/coverage/approve-private-policy` and `POST /v1/coverage/reject-private-policy` approve or reject the customer's private policy document. See [Approve Private Policy](#approve-private-policy).
 * **Coverage: cancel a scheduled coverage change** — New endpoint `POST /v1/coverage/cancel-coverage-change` cancels a lease's scheduled coverage change (`coverageChange`). See [Cancel Coverage Change](#cancel-coverage-change).
@@ -753,6 +762,82 @@ Check if an access code is valid for a facility
 * `accessAllowed` - a boolean indicating if the access code is valid
 * `message` - a message indicating the result of the check; examples include `"Access allowed"`, `"Code not found"`, and
   `"Code disabled"`
+
+
+## Access Logs
+
+- [Access Logs Create](#access-logs-create)
+
+### Access Logs Create
+
+`POST /v1/access-logs/create`
+
+> Request Body — access-logs/create
+
+```json-doc
+{
+  "facilityId": "fac_<ID>",
+  "entries": [
+    {
+      "occurredAt": "2026-12-20T23:30:00Z",
+      "code": "1575",
+      "gate": "Front gate",
+      "result": "GRANTED"
+    },
+    {
+      "occurredAt": "2026-12-21T00:05:12Z",
+      "code": "9999",
+      "gate": "Exit keypad",
+      "result": "DENIED",
+      "reason": "OUTSIDE_OF_HOURS"
+    }
+  ]
+}
+```
+
+> Response Body — access-logs/create
+
+```json-doc
+{
+  "status": 200,
+  "data": {
+    "created": 2
+  }
+}
+```
+
+Stores gate access log entries from your own gate system. The facility's gate system must be set up in Cubby as Custom
+Solution. Stored entries show in Cubby like those of any connected gate: in the gate access logs and in the customer's
+activity.
+
+Each entry is stored for the customer or vendor who holds its `code` at the facility when you send it. If nobody holds
+the code, the entry is stored without a customer or vendor, and a denied one shows as an unknown code, whatever its
+`reason`.
+
+A request can safely be sent again: an entry with the same `occurredAt`, `code`, `gate` and `result` as a stored one is
+ignored. If two requests with the same entry run at the same time, one can be rejected with a `400` and store nothing.
+Send it again to store its other entries. Stored entries cannot be changed or deleted through the API.
+
+### Required Properties
+* `facilityId` - the ID of the facility the entries happened at
+* `entries` - the entries to store, from 1 to 500 per request. Each entry has:
+  * `occurredAt` - when the entry happened, as an ISO-8601 UTC timestamp (e.g. `2026-12-20T23:30:00Z`), at most 5
+    minutes in the future. A UTC offset in place of `Z`, such as `2026-12-20T18:30:00-05:00`, is also accepted. Send it
+    at least to the second, or repeated attempts with the same code are stored as one
+  * `code` - the access code entered at the gate, with any leading zeros, at most 255 characters
+  * `gate` - the name of the gate or keypad, at most 255 characters
+  * `result` - `GRANTED` when the gate let the person through, `DENIED` when it refused them
+  * `reason` - optional, only for a `DENIED` entry: why the gate refused the code. `CODE_DISABLED` when the code is
+    disabled, `OUTSIDE_OF_HOURS` when it gives no access at that time or at that gate
+
+### Response Parameters
+* `created` - the number of entries stored by this request, without the ones that were already stored
+
+### Error Conditions
+* A facility whose gate system is not set up as Custom Solution, or that also has a connected gate system, is rejected
+  with a `400`
+* A request with a missing or invalid property, with no entries or with more than 500 is rejected with a `400`, and
+  nothing is stored
 
 
 ## Locks
@@ -1471,6 +1556,8 @@ Sets the rentability of a unit.
 
 - [Pricing Group Search](#pricing-group-search)
 - [Pricing Groups Change Rates](#pricing-groups-change-rates)
+- [Pricing Groups Set Tier Prices](#pricing-groups-set-tier-prices)
+- [Pricing Groups Clear Tier Prices](#pricing-groups-clear-tier-prices)
 - [Pricing Groups Update Discount Strategies](#pricing-groups-update-discount-strategies)
 - [Pricing Groups Find Unit For Tier](#pricing-groups-find-unit-for-tier)
 - [Discounts Search](#discounts-search)
@@ -1536,7 +1623,11 @@ Sets the rentability of a unit.
         "valuePricingStatus": "APPROVED",
         "availableTiers": [ "LOWEST", "MEDIUM", "HIGHEST" ],
         "rentableTiers": [ "LOWEST", "MEDIUM", "HIGHEST" ],
-        "tierWebRates": [ 18000, 20000, 22000 ]
+        "tierWebRates": [ 18000, 20050, 22075 ],
+        "tierPriceOverride": {
+          "mediumTierRate": 20050,
+          "highestTierRate": 22075
+        }
       },
       {/* ... */}
     ],
@@ -1596,23 +1687,23 @@ Exactly one of the following must be provided. Sending none, or more than one, i
   `NOT_CONFIGURED` (no strategy assigned), `REVIEW_REQUIRED` (a strategy is assigned but one or more active units
   have no tier), or `APPROVED` (a strategy is assigned and every active unit has a tier). Tier pricing is live only
   when `APPROVED`: one unassigned unit turns it off for the whole group, which then sells at its single rate.
-* `availableTiers` - the value-pricing tiers a customer without a reservation can rent now.
-  This list always matches `rentableTiers`. Both fields appear only on an `APPROVED` group.
-  Reservations reduce capacity before tier filling applies. A reservation that names a vacant unit or a tier
-  removes one vacant unit from that tier. A reservation that names neither reduces group capacity.
-  Both lists are empty when `rentableUnits` is `0`. Overbooking ignores reservation holds.
-  With filling enabled, one rentable unit offers `LOWEST`.
-  Fill all tiers offers two rentable units as `LOWEST` and `MEDIUM`, with `HIGHEST` sold out.
-  Fill lower tiers never offers a unit above its assigned tier. Two `LOWEST` units therefore offer only `LOWEST`.
-  A unit keeps its assigned tier even when offered at another tier's price.
-  With filling off, units are offered only in their assigned tiers.
-  Offer only the tiers in this list. Resolve a chosen tier to a concrete unit with `find-unit-for-tier`.
-* `rentableTiers` - the same list as `availableTiers`, with the same order and reservation rules.
-  Present only on an `APPROVED` group.
+* `availableTiers` - the value-pricing tiers a customer without a reservation can rent now. Offer only these tiers, and
+  get the unit for a chosen tier with [Pricing Groups Find Unit For Tier](#pricing-groups-find-unit-for-tier). Present
+  only on an `APPROVED` group, and empty when `rentableUnits` is `0`. Depending on the tier filling setting of the
+  strategy in the Cubby app, a tier with no free unit of its own can be offered with a unit from another tier
+* `rentableTiers` - the same list as `availableTiers`
 * `tierWebRates` - the 3 value-pricing tier prices at the web rate, in Good, Better, Best (`LOWEST`, `MEDIUM`,
   `HIGHEST`) order, in cents, per one billing cycle of the facility, like `webRate`. They are the prices Cubby
   charges for an in-app rental at the web rate. Present only on an `APPROVED` group. All 3 are always listed, even
-  when a tier cannot be rented now; `availableTiers` says which tiers can be rented
+  when a tier cannot be rented now; `availableTiers` says which tiers can be rented. Explicit prices
+  from `tierPriceOverride` are included
+* `tierPriceOverride` - the explicit Better and Best prices, set with
+  [Pricing Groups Set Tier Prices](#pricing-groups-set-tier-prices) or by a manager in the Cubby app. Omitted when
+  neither tier has one. They apply only while the group is `APPROVED`. It has:
+  * `mediumTierRate` - the Better (`MEDIUM`) price, in cents, per one billing cycle of the facility. `null` when
+    Better follows the strategy
+  * `highestTierRate` - the Best (`HIGHEST`) price, in cents, per one billing cycle of the facility. `null` when Best
+    follows the strategy
 
 ### Pricing Groups Change Rates
 
@@ -1646,6 +1737,105 @@ Changes rates for pricing groups. Only the rates that are to be updated need to 
 * `walkInRate` - the new walk-in rate for the pricing group.  If `null`, the walk-in rate defaults to the configured pricing strategy, or the pricing group's standard rate.
 * `strikethroughRate` - the strikethrough price to display on the storefront.  If `null`, the strikethrough price is disabled.  Even when enabled, the strikethrough price won't display on your storefront when it's less than or equal to the web rate.
 * `targetRate` - the new target rate for the pricing group, above `0`. If `null`, the target rate is removed, and [Pricing Group Search](#pricing-group-search) no longer returns one.
+
+
+### Pricing Groups Set Tier Prices
+
+`POST /v1/pricing-groups/set-tier-prices`
+
+> Request Body — pricing-groups/set-tier-prices
+
+```json-doc
+{
+  "pricingGroups": [
+    {
+      "pricingGroupId": "pg_4a2da7d271a",
+      "lowestTierRate": 10050,
+      "mediumTierRate": 11575,
+      "highestTierRate": 13025
+    }
+  ]
+}
+```
+
+> Response Body — pricing-groups/set-tier-prices
+
+```json-doc
+{
+  "status": 200
+}
+```
+
+Sets exact Good, Better and Best (`LOWEST`, `MEDIUM`, `HIGHEST`) prices for one or more value-pricing pricing
+groups. Use it when your system calculates the tier prices itself.
+
+* `lowestTierRate` becomes the web rate, as `webRate` on [Pricing Groups Change Rates](#pricing-groups-change-rates)
+  does
+* `mediumTierRate` and `highestTierRate` replace the prices calculated from the strategy increases.
+  [Pricing Group Search](#pricing-group-search) returns them in `tierPriceOverride`
+
+Better and Best are charged exactly as sent on every channel, and do not change when the web rate or the walk-in rate
+changes. The storefront shows them rounded to the nearest whole dollar.
+
+You can set prices on a group in any `valuePricingStatus`, but Better and Best are sold only while it is `APPROVED`.
+
+The prices stay until you replace them, remove them with
+[Pricing Groups Clear Tier Prices](#pricing-groups-clear-tier-prices), or the group's value pricing strategy is removed
+or replaced. A manager can also change or remove them in the Cubby app.
+
+### Required Properties
+* `pricingGroups` - the pricing groups to change, from 1 to 1,000 entries. Each entry has:
+  * `pricingGroupId` - the ID of the pricing group
+  * `lowestTierRate` - the Good (`LOWEST`) price, in cents, per one billing cycle of the facility, like `webRate`
+  * `mediumTierRate` - the Better (`MEDIUM`) price, in cents, per one billing cycle of the facility
+  * `highestTierRate` - the Best (`HIGHEST`) price, in cents, per one billing cycle of the facility
+
+Each price must be an integer from 1 to 10000000 ($100,000). A value with a decimal point, such as `11575.0`, is
+rejected with a `400`.
+
+### Error Conditions
+The request is all or nothing: if any entry fails, no prices change. It is rejected with a `400` when:
+
+* two entries name the same pricing group
+* a pricing group has no value pricing strategy
+* `mediumTierRate` is less than `lowestTierRate` plus 100 cents, rounded up to a whole dollar. For example, with a
+  `lowestTierRate` of 10050, `mediumTierRate` must be at least 10200
+* `highestTierRate` is less than `mediumTierRate` plus 100 cents
+
+
+### Pricing Groups Clear Tier Prices
+
+`POST /v1/pricing-groups/clear-tier-prices`
+
+> Request Body — pricing-groups/clear-tier-prices
+
+```json-doc
+{
+  "pricingGroupIds": [
+    "pg_4a2da7d271a"
+  ]
+}
+```
+
+> Response Body — pricing-groups/clear-tier-prices
+
+```json-doc
+{
+  "status": 200
+}
+```
+
+Removes the explicit Better and Best prices, including those a manager set in the Cubby app. Both tiers then follow the
+strategy increases again, and [Pricing Group Search](#pricing-group-search) no longer returns `tierPriceOverride`.
+
+Good does not change. To remove a web rate override, send `webRate: null` to
+[Pricing Groups Change Rates](#pricing-groups-change-rates).
+
+Clearing a pricing group that has no explicit prices succeeds and changes nothing. A request that names the same
+pricing group more than once is rejected with a `400`, and changes nothing.
+
+### Required Properties
+* `pricingGroupIds` - the IDs of the pricing groups to clear, from 1 to 1,000 IDs
 
 
 ### Pricing Groups Update Discount Strategies
@@ -1683,20 +1873,13 @@ Changes rates for pricing groups. Only the rates that are to be updated need to 
 
 Assigns discount strategies to pricing groups, changes the `visibility` of an assignment, and unassigns strategies.
 Use [Discount Strategies Search](#discount-strategies-search) to get the `discountStrategyId` of a strategy and the
-pricing groups that it is assigned to. After the request, Discount Strategies Search shows the change, and so does
-[Discounts Search](#discounts-search) for a strategy that holds discounts; a strategy with an empty `discounts`
-list has no discounts to show there.
+pricing groups it is assigned to.
 
-The request changes only the strategies that it names. A strategy that is assigned to the pricing group and that the
-request does not name stays assigned, with the same `visibility`.
+* To assign a strategy, or to change the `visibility` of one that is already assigned, add it to `assign`
+* To unassign a strategy, add its ID to `unassign`. Unassigning a strategy that is not assigned does nothing
 
-The whole request is one transaction. When the API rejects one entry, nothing changes in any pricing group of the
-request.
-
-To assign a strategy, add it to `assign` with a `visibility`. When the strategy is already assigned to the pricing
-group, the request changes the `visibility` of the assignment. To unassign a strategy, add its ID to `unassign`.
-Unassigning a strategy that is not assigned to the pricing group does nothing, so you can send the same request again
-safely.
+Strategies that the request does not name stay as they are. The request is all or nothing: if any entry is rejected,
+nothing changes.
 
 The request gets a `400`, and changes nothing, when:
 
@@ -1711,14 +1894,8 @@ The request gets a `400`, and changes nothing, when:
 * the same `discountStrategyId` is more than once in the `assign` and `unassign` lists of one pricing group: twice in
   `assign`, twice in `unassign`, or once in each.
 
-The request gets a `403` when the API key cannot access a pricing group or a strategy of the request, or when an ID
-is not known. The request also gets a `403` when its strategies belong to more than one organization. A request whose
-entries assign and unassign no strategies needs access to the pricing groups only, and changes nothing.
-
-The API checks a request in this order, and the first failure decides the response: the shape of the request
-(`400`), then access (`403`), then the rules on strategies (`400`). For example, a key without access that sends an
-`assign` entry without `visibility` gets a `400`, and a request with a duplicate entry and an unknown strategy ID
-gets a `403`.
+The request gets a `403` when an ID is not known, when the API key cannot access a pricing group or a strategy, or when
+the strategies belong to more than one organization.
 
 ### Required Properties
 * `pricingGroups` - the pricing groups to change, with at least one entry. Each entry has:
@@ -1767,11 +1944,10 @@ gets a `403`.
 }
 ```
 
-Resolves a value-pricing tier to the concrete unit a renter would be assigned, using the same ranking the storefront
-applies: `HIGHEST` maps to the best-ranked available unit, `LOWEST` to the lowest-ranked, and `MEDIUM` to the unit
-closest to the middle of the ranking. A unit that a reservation names is skipped for the next one in the tier,
-unless the facility allows overbooking. Call [Pricing Group Search](#pricing-group-search) first and offer only the
-tiers listed in `rentableTiers`.
+Returns the unit a customer without a reservation gets for a value-pricing tier: of the units the tier is offered with,
+the one that has been vacant the longest. Units held by reservations are skipped, unless the facility allows
+overbooking. Call [Pricing Group Search](#pricing-group-search) first and offer only the tiers listed in
+`availableTiers`.
 
 ### Required Properties
 * `pricingGroupId` - the pricing group to resolve the unit within
@@ -1782,9 +1958,8 @@ tiers listed in `rentableTiers`.
 * `unavailableReason` - why no unit was found, present whenever `unitId` is omitted:
   * `VALUE_PRICING_INACTIVE` - the pricing group's `valuePricingStatus` is not `APPROVED`, so it sells no tier
   * `NO_INVENTORY` - the group has no free unit
-  * `RESERVED_OUT` - the group has free units, but reservations hold every one of them (its `rentableUnits` is `0`),
-    or leave no eligible unit for the requested `tier` after tier filling,
-    or name every unit the `tier` is offered with. At a facility that allows overbooking this is never returned
+  * `RESERVED_OUT` - the group has free units, but reservations hold every unit the `tier` could be offered with. Never
+    returned at a facility that allows overbooking
   * `TIER_UNAVAILABLE` - the group has units to rent, but the requested `tier` is not currently offered (i.e. not
     present in the group's `availableTiers`)
 
@@ -2039,7 +2214,11 @@ Exactly one of the following must be provided. Sending none, or more than one, i
 
 Search for value-pricing strategies by strategy id, facility id, or organization id. Exactly one `where` field must be specified.
 
-A value-pricing strategy defines tier increases (good / better / best) relative to a base rate, but does not itself store one. Per-tier effective rates are computed client-side from each pricing group's `webRate` and the tier's `increaseType` plus its type-specific amount:
+A value-pricing strategy defines how much more the Better (`MEDIUM`) and Best (`HIGHEST`) tiers cost than Good
+(`LOWEST`), which is sold at the pricing group's `webRate`. `tierWebRates` on
+[Pricing Group Search](#pricing-group-search) returns the resulting prices, so you do not have to calculate them.
+
+Cubby calculates the price of a tier from its `increaseType`:
 
 * `AMOUNT`: effective rate = `webRate + increaseAmount` (where both are in cents)
 * `PERCENTAGE`: effective rate = `webRate * (1 + increasePercentage / 100)`
@@ -2053,7 +2232,9 @@ After rounding, each tier rate is at least 100 cents above the tier below it:
 
 For example, at a `webRate` of 1600 with increases of 10% and 15%, both tiers round to 1800, so `MEDIUM` is 1800 and `HIGHEST` is 1900.
 
-`tierWebRates` on [Pricing Group Search](#pricing-group-search) returns these rates, so you do not have to calculate them.
+A tier with an explicit price, set with [Pricing Groups Set Tier Prices](#pricing-groups-set-tier-prices) or in the
+Cubby app, is sold at that price instead. It does not change the price of the other tier: with increases of 10% and 20%
+at a `webRate` of 11000, an explicit Better price of 14000 leaves Best at 13200.
 
 Each non-`LOWEST` tier carries exactly one of `increaseAmount` or `increasePercentage`, matching its `increaseType`. The `LOWEST` tier never carries `increaseType`, `increaseAmount`, or `increasePercentage` — by definition it has no increase.
 
@@ -2592,6 +2773,9 @@ If `source` is `OTHER`, `customSource` must be provided.
     "utmTerm": "storage units boise",
     "utmContent": "ad-variant-b",
     "gclid": "Cj0KCQiA...",
+    "gbraid": "0AAAAAD...",
+    "wbraid": "CjkKEQiA...",
+    "msclkid": "a1b2c3d4e5f6...",
     "referrer": "https://www.google.com/",
     "landingPage": "https://www.example-storage.com/boise?utm_source=google&utm_medium=cpc",
     "gaMeasurementId": "G-ABC123XYZ",
@@ -2664,7 +2848,8 @@ Cubby stores the host of `referrer`, and the host and path of `landingPage`. Que
 ### Attribution Properties
 * `utmSource`, `utmMedium`, `utmCampaign`, `utmTerm`, `utmContent` - the UTM parameters of the landing page
 * `gclid`, `gbraid`, `wbraid` - the Google Ads click ID of the landing page. Google adds `gbraid` or `wbraid`
-  instead of `gclid` for some iOS traffic
+  instead of `gclid` for some iOS traffic.
+  Send each under its own name, not as `gclid`: any one of the three marks the visit as a Google Ads click
 * `msclkid` - the Microsoft Ads click ID of the landing page
 * `referrer` - the address of the page that sent the visitor to your site. For a visitor from an Android app, the
   `android-app://` address the browser reports
@@ -2924,6 +3109,8 @@ Exactly one of the following must be provided. Sending none, or more than one, i
 ### Response Properties
 * `createdAt` - the date and time the lease was created, as an ISO-8601 UTC timestamp (e.g. `2024-03-01T12:00:00.000000Z`)
 * `updatedAt` - the date and time the lease was last updated, as an ISO-8601 UTC timestamp (e.g. `2024-03-01T12:00:00.000000Z`)
+* `moveOutDate` - the date the lease ended (YYYY-MM-DD). `null` while the lease is active; a scheduled move-out is in
+  `scheduledMoveOut`
 * `billingCycle` - the cycle the lease is charged on: `WEEKLY`, `BI_WEEKLY`, `DAYS_28`, `MONTHLY`, `QUARTERLY`,
   `BI_ANNUAL` or `ANNUAL`. Usually the same as the facility's `billingCycle`, but it can differ. See
   [Billing Cycles](#billing-cycles)
@@ -3054,6 +3241,9 @@ $453.44 on 2024-03-15. The lease then reports `paidThroughDate` `2024-03-31`, `p
 
 Returns the compliance status for leases
 
+Statuses are returned for ended leases too. The customer can act on `INCOMPLETE`, `SIGNATURE_NEEDED` or `REJECTED`
+only while the lease is active.
+
 ### Required Properties
 * `leaseIds` - an array of lease IDs to get compliance status for
 
@@ -3066,11 +3256,11 @@ Returns the compliance status for leases
   * `IDENTITY`
   * `VEHICLE`
 * `status` - the status of the document, which can be one of the following:
-  * `NOT_REQUIRED`
-  * `INCOMPLETE`
-  * `PENDING_APPROVAL`
-  * `SIGNATURE_NEEDED`
-  * `REJECTED`
+  * `NOT_REQUIRED` - the lease does not need this document
+  * `INCOMPLETE` - the document is required and the customer has not completed it
+  * `PENDING_APPROVAL` - signed or uploaded by the customer, waiting for staff approval
+  * `SIGNATURE_NEEDED` - waiting for the customer to sign
+  * `REJECTED` - rejected by staff; the customer needs to provide it again
   * `APPROVED`
 * `otherDocuments` - an array of the lease's other documents, such as the terms paired with an optional upgrade or a
   document added by staff, each containing
@@ -3122,8 +3312,7 @@ Returns the dates on which a rent change can take effect for each lease.
 
 A rent change takes effect on one of the lease's billing dates. The **default date** is the earliest billing date that
 still leaves the facility's full notice period. A rent change can take effect on the default date or on any later
-billing date up to 12 months from today. If the lease has a scheduled move-out, no date after the move-out date is
-allowed; if the default date is after it, `rentChangeDates` is empty.
+billing date up to 12 months from today.
 While a change of the lease's billing day is pending, only the default date is allowed.
 
 The **notice date** follows from the date and the facility's rent change notice setting: the date minus the notice
@@ -3137,8 +3326,7 @@ notice.
 * `leaseId` - the ID of the lease
 * `rentChangeDate` - the default date
 * `noticeDate` - the notice date for the default date
-* `rentChangeDates` - every date the rent change can take effect on, earliest first. Empty when the default date is
-  after the lease's scheduled move-out. Each entry contains:
+* `rentChangeDates` - every date the rent change can take effect on, earliest first. Each entry contains:
   * `rentChangeDate` - a billing date of the lease
   * `noticeDate` - the notice date for that date
   * `isDefault` - `true` for the default date, `false` for every other date
@@ -3164,8 +3352,7 @@ notice.
 
 Schedules a rent change for each lease. A lease can have only one scheduled rent change; to change it, use
 [Leases Update Rent Changes](#leases-update-rent-changes). The date must be one of the lease's `rentChangeDates` from
-[Leases Get Rent Change Schedules](#leases-get-rent-change-schedules). A date after the lease's scheduled move-out
-fails with `Lease for unit <unit> has rent change date <date> after the tenant's scheduled move-out on <date>.`
+[Leases Get Rent Change Schedules](#leases-get-rent-change-schedules).
 
 The request is all or nothing: if any lease fails, nothing is scheduled, and `errors` has one message per failed
 lease.
@@ -4024,6 +4211,10 @@ without them — an explicit `null` for any of them is rejected with a `400`.
 
 Generates a payment link which can be sent to the tenant to make a payment for one or more leases
 
+Every lease must be active; a lease that has not started yet counts as active. If any lease in `leaseIds` has ended,
+the request is rejected with a `400` and an error that lists the ended leases, such as
+`Lease is not active: lease_GfNkzV4itfk`.
+
 ### Required Properties
 * `leaseIds` - an array of lease IDs to include in the payment link
 
@@ -4054,6 +4245,9 @@ Generates a payment link which can be sent to the tenant to make a payment for o
 Generates a link which can be sent to the tenant to view, manage, and sign documents for a lease. The link opens the
 customer's own document page; to list a lease's documents and download their files, use
 [Get Documents](#get-documents).
+
+The lease must be active; a lease that has not started yet counts as active. A lease that has ended is rejected with
+a `400` and error `Lease is not active.`
 
 ### Required Properties
 * `leaseId` - the ID of the lease to generate a documents link for
@@ -4654,7 +4848,8 @@ retry gets `8101`; if it was queued, the retry gets `8102`.
 ```
 
 Refunds the whole prepaid balance of a moved-out lease by check: money the customer paid that no charge has used.
-A lease that is still active cannot be refunded this way, and only the whole prepaid balance can be refunded.
+A lease that is still active cannot be refunded this way, and only the whole prepaid balance can be refunded. To
+return a payment to the way it was paid, use [Refund Payment](#refund-payment) instead.
 
 With `bypassApproval` `true`, you have already issued the check: send its `checkNumber`, and Cubby takes the amount
 off the lease at once and records an approved balance refund request with your `reason` and the check number. With
@@ -5080,8 +5275,11 @@ Unvalidated payment methods may be rejected by the payment gateway when used for
 * `cardFundingType` - when `methodType` is `CREDIT_CARD`, how the card is funded, which can be `CREDIT`, `DEBIT`, `PREPAID` or `UNKNOWN`. Send the funding type your payment gateway reports for the card. When omitted, the card is saved as `UNKNOWN`. Credit-card processing fees are charged only on cards saved as `CREDIT`, so a card saved without a funding type is not charged the fee, even at a facility that has processing fees configured.
 * `facilityId` - the facility the customer will use the payment method at. On a Stripe facility, the card check
   the bank sees when the card is saved, a $0 authorization, then shows the facility's name instead of Cubby's.
-  The facility must belong to the customer's organization. A card saved without `facilityId` can still be charged
-  at any of the customer's facilities. Bank accounts (`ACH`, `ACSS`) are not affected by this property.
+  Cubby also uses it to attribute the payment provider's fees for saving the method to that facility, so a client
+  that is invoiced per facility must send it. The facility must belong to the customer's organization, and the API
+  key must hold the permission to manage payment methods at that facility; otherwise the request is rejected with a
+  `403` and nothing is sent to the payment gateway. A card saved without `facilityId` can still be charged at any of
+  the customer's facilities. Bank accounts (`ACH`, `ACSS`) are always verified under Cubby's name.
 
 ### Delete Payment Method
 
@@ -5221,7 +5419,7 @@ availability.
   "data": {
     "ledgers": [
       {
-        "leaseId": "lease_NpZ1BGBoWrS",
+        "leaseId": "lease_V4w64pjUwVK",
         "balances": {
           "totalDue": 1500,
           "deposit": 20000,
@@ -5243,7 +5441,7 @@ availability.
             }
           },
           {
-            "bookEntryId": "be_JfNkzV4itfk",
+            "bookEntryId": "be_Q7wLr3TzXbd",
             "type": "CHARGE",
             "entryTime": "2024-08-26T07:30:50.689691",
             "amount": 20000,
@@ -5255,7 +5453,7 @@ availability.
             }
           },
           {
-            "bookEntryId": "be_JfNkzV4itfk",
+            "bookEntryId": "be_M2hVc8KpNsy",
             "type": "CHARGE",
             "entryTime": "2024-08-26T07:30:50.689691",
             "amount": 10000,
@@ -5263,13 +5461,13 @@ availability.
             "paymentTime": "2024-08-26T07:30:50.826992",
             "details": {
               "category": "RENT",
-              "accruesOn": "2024-01-01"
+              "accruesOn": "2024-01-01",
               "accruesThrough": "2024-01-31",
               "waive": false
             }
           },
           {
-            "bookEntryId": "be_JfNkzV4itfk",
+            "bookEntryId": "be_T9dGx4RjWqa",
             "type": "CHARGE",
             "entryTime": "2024-08-26T07:30:50.689691",
             "amount": 450,
@@ -5284,7 +5482,7 @@ availability.
             }
           },
           {
-            "bookEntryId": "be_JfNkzV4itfk",
+            "bookEntryId": "be_H5nBz6FmPvt",
             "type": "CHARGE",
             "entryTime": "2024-08-26T07:30:50.689691",
             "amount": 50,
@@ -5299,7 +5497,7 @@ availability.
             }
           },
           {
-            "bookEntryId": "be_JfNkzV4itfk",
+            "bookEntryId": "be_W3kSj7CyLrg",
             "type": "PAYMENT",
             "entryTime": "2024-08-26T07:30:50.826992",
             "amount": -33000,
@@ -5308,7 +5506,7 @@ availability.
             }
           },
           {
-            "bookEntryId": "be_JfNkzV4itfk",
+            "bookEntryId": "be_D8pXq2VhTnc",
             "type": "CHARGE",
             "entryTime": "2024-08-26T07:30:51.983019",
             "amount": 30000,
@@ -5320,7 +5518,7 @@ availability.
             }
           },
           {
-            "bookEntryId": "be_JfNkzV4itfk",
+            "bookEntryId": "be_Z4rMf9GbKws",
             "type": "PAYMENT",
             "entryTime": "2024-08-26T07:30:51.983019",
             "amount": -30000,
@@ -5329,7 +5527,7 @@ availability.
             }
           },
           {
-            "bookEntryId": "be_JfNkzV4itfk",
+            "bookEntryId": "be_N6tJy5HdQxv",
             "type": "CHARGE",
             "entryTime": "2024-08-26T07:30:52.327646",
             "amount": 1500,
@@ -5341,7 +5539,7 @@ availability.
             }
           },
           {
-            "bookEntryId": "be_JfNkzV4itfk",
+            "bookEntryId": "be_C2vPk8LzRmf",
             "type": "PAYMENT",
             "entryTime": "2024-08-26T07:30:52.431402",
             "amount": 30000,
@@ -5350,7 +5548,7 @@ availability.
             }
           },
           {
-            "bookEntryId": "be_JfNkzV4itfk",
+            "bookEntryId": "be_X7gWn3BqSjh",
             "type": "PAYMENT",
             "entryTime": "2024-08-26T07:30:52.43866",
             "amount": -30000,
@@ -5381,7 +5579,7 @@ availability.
               "description": "Test fee",
               "waive": true
             }
-          }    
+          }
         ]
       }
     ]
@@ -5389,7 +5587,7 @@ availability.
 }
 ```
 
-Loads all Account Receivable activity for ledger linked to a `lease`.
+Returns the ledger of a lease, or of every lease at a facility: what the customer was charged, paid and was credited.
 
 ### Required Properties
 
@@ -5413,16 +5611,21 @@ Exactly one of the following must be provided. Sending neither, or both, is reje
 * `bookEntryId` - the ID of the book entry
 * `type` - the type of the entry, which can be `CHARGE`, `PAYMENT`, `TRANSFER`, or `WRITE_OFF`
 * `entryTime` - the date and time the entry was made
-* `amount` - the amount of the entry in cents
-* `amountPaid` - the amount of the entry which has been paid in cents
-* `paymentTime` - the date and time the charge was fully paid, if applicable
+* `amount` - the amount of the entry in cents: positive when it adds to what the customer owes, such as a charge or
+  a refunded payment, and negative when it reduces it, such as a payment, a discount or a waive
+* `amountPaid` - on `CHARGE` and `TRANSFER` entries: how much of the entry has been paid, in cents. A `PAYMENT` entry that
+  refunds a balance, such as prepaid money, can have it too. Omitted when Cubby cannot match the lease's payments to its
+  charges
+* `paymentTime` - the date and time an entry with `amountPaid` was fully paid. Omitted until then
 * `waivableAmount` - only with the `waivableAmounts` expansion, on `CHARGE` entries: how much of the charge, before
   tax, can still be waived, in cents. `0` for a charge that cannot be waived or has been waived in full. Send it as
   `expectedWaivableAmount` to [Waive Charge](#waive-charge)
 * `details` - an object containing additional details about the entry:
   * for `CHARGE` entries:
     * `category` - the category of the charge, which can be `RENT`, `COVERAGE`, `FEE`, `RETAIL_SALE`, `DISCOUNT`, `TAX_STATE`, `TAX_LOCAL`, `DAMAGE`, `AUCTION`, `PREPAID`, `CREDIT`, `DEPOSIT` or `UNKNOWN`
-    * `accruesOn` - the date the charge accrues from
+    * `accruesOn` - the first day of the period the charge covers
+    * `accruesThrough` - the last day of the period the charge covers
+    * `coverageLevelId` - for `COVERAGE` charges, the ID of the coverage level
     * `description` - a description of the charge
     * `waive` - a boolean indicating if the charge is a waive
   * for `PAYMENT` entries:
@@ -5849,8 +6052,8 @@ keeps its current coverage.
         "createdAt": "2024-03-01T12:00:00",
         "amount": 1500,
         "customerId": "cust_BqaN6zApXCH",
-        "methodType": "CREDIT_CARD" | "ACH" | "ACSS" | "CASH" | "CASH_APP" | "CHECK" | "E_TRANSFER" | "MONEY_ORDER" | "OFFLINE_CARD" | "ONLINE_BANKING" | "PAYPAL" | "VENMO" | "ZELLE"
-        "status": "SUCCEEDED" | "DECLINED" | "REJECTED" | "FAILED" | "REFUND_INITIATED" | "REFUNDED" | "DISPUTED" | "DIRECT_DEBIT_RETURN" | "PENDING",
+        "methodType": "CREDIT_CARD" | "ACH" | "ACSS" | "CASH" | "CASH_APP" | "CHECK" | "E_TRANSFER" | "MONEY_ORDER" | "OFFLINE_CARD" | "ONLINE_BANKING" | "PAYPAL" | "VENMO" | "ZELLE",
+        "status": "SUCCEEDED" | "DECLINED" | "FAILED" | "REFUND_INITIATED" | "REFUNDED" | "DISPUTED" | "DIRECT_DEBIT_RETURN" | "PENDING",
         "reason": "Insufficient funds",
         "explanation": "The account did not have sufficient funds to cover the transaction amount."
       },
@@ -5860,7 +6063,7 @@ keeps its current coverage.
 }
 ```
 
-Search for payments by facility, customer, or lease
+Returns the payments of a facility, a customer or a lease.
 
 `paymentId` is the same identifier that [Checkout](#checkout) returns as `paymentTransactionId` and that
 [Make Payment](#make-payment) returns as `paymentId`, so a payment taken through either of those endpoints can
@@ -5870,35 +6073,57 @@ be looked up here.
 
 Exactly one of the following must be provided. Sending none, or more than one, is rejected with a `403`.
 
-* `facilityId` - limits results to payments taken at a particular facility
-* `customerId` - limits results to payments made by a particular customer, across every facility your token can reach
-* `leaseId` - limits results to payments applied to a particular lease, plus the attempts made against it that never settled
+* `facilityId` - the ID of the facility that took the payments
+* `customerId` - the ID of the customer who paid
+* `leaseId` - the ID of the lease the payments were for
 
 ### Optional Properties
-* `paymentDateOnOrAfter` - limits results to payments which were made on or after a specific date
-* `paymentDateOnOrBefore` - limits results to payments which were made on or before a specific date
+* `paymentDateOnOrAfter` - limits results to payments made on or after this date
+* `paymentDateOnOrBefore` - limits results to payments made on or before this date
 
-Both dates are interpreted in the facility's time zone, and how they are applied depends on the scope:
+### What each search returns
 
-* with `leaseId`, both bounds are optional; omitting them returns the lease's entire payment history
-* with `facilityId`, omitting either bound falls back to a one-month window ending on the facility's current date
-* with `customerId`, both bounds are ignored and the customer's entire payment history is returned
+| Search by | Returns | Dates |
+|---|---|---|
+| `facilityId` | Every payment taken at the facility, including merchandise and auction payments | Send both. If either is missing, you get the month up to today |
+| `customerId` | The customer's full payment history at every facility your API key can access, including merchandise and auction payments | Ignored |
+| `leaseId` | Payments and payment attempts for the lease | Optional, and each works on its own |
+
+Dates are in the facility's time zone and match when the payment was made. Results are newest first.
+
+A refund is not a separate result. It changes the `status` of the original payment, which keeps its original date.
 
 ### One payment can pay for multiple leases
 
-* A customer renting several units can settle them all in a single transaction, so a payment is not tied to one
-lease — it belongs to every lease it was applied to.
-* `amount` is always the full amount of the transaction, never the portion applied to the lease you searched
-  for. Adding up `amount` across a customer's leases will therefore over-count. To see how much of a payment
-  landed on one particular lease, read that lease's ledger via
-  [Ledger Search](#ledger-search) — the applied portion appears there as a `PAYMENT` book entry.
+A customer renting several units can pay for them all in one payment, and a search by any of those leases returns it.
+`amount` is always the full payment, so adding it up across a customer's leases counts the payment more than once. To see
+how much went to one lease, read the `PAYMENT` entries in its ledger with [Ledger Search](#ledger-search).
 
-### Not every result settled
+### Response Parameters
+* `paymentId` - the ID of the payment
+* `createdAt` - the date and time the payment was made, in the facility's time zone
+* `amount` - the original amount of the payment, in cents
+* `customerId` - the ID of the customer who paid
+* `methodType` - how the customer paid
+* `status` - the state of the payment, as described below
+* `reason` - a short label for the status, such as why a payment was declined
+* `explanation` - more detail on `reason`, when there is any
 
-A `leaseId` search returns the lease's attempted payments as well as its successful ones, so check `status`
-before treating a result as money received. A payment that did not settle — `DECLINED`, `FAILED`, `REJECTED`,
-`DIRECT_DEBIT_RETURN` — still reports the full `amount` that was attempted and posts nothing to the lease's
-ledger, so summing `amount` without filtering on `status` will overstate what the lease has paid.
+### Not every payment is money received
+
+`amount` never changes, so adding up `amount` without checking `status` overstates what was paid:
+
+* `SUCCEEDED` - the payment was approved
+* `PENDING` - the payment has not been approved yet
+* `DECLINED` - the payment was refused, and nothing is posted to the lease's ledger
+* `FAILED` - the payment could not be processed, or staff marked it as failed, such as a bounced check
+* `DIRECT_DEBIT_RETURN` - the bank returned an ACH or ACSS payment
+* `DISPUTED` - the cardholder disputed the payment
+* `REFUND_INITIATED` - a refund was sent and has not settled yet
+* `REFUNDED` - all or part of the payment was refunded
+
+When a payment that is already on the lease's ledger fails, is returned, disputed or refunded, a second `PAYMENT`
+entry takes the money back. For a refund, that entry shows how much was refunded. See [Ledger Search](#ledger-search).
 
 ### Refund Payment
 
@@ -5933,26 +6158,27 @@ ledger, so summing `amount` without filtering on `status` will overstate what th
 ```
 
 Refunds all or part of a lease payment to the way it was paid. The refunded amount is added back to what each lease
-owes.
+owes. To pay out prepaid money left on a moved-out lease, use [Refund Balance](#refund-balance) instead.
 
 With `bypassApproval` `true`, the refund is sent to the payment provider at once and Cubby records an approved
 payment refund request with your `reason`. With `false`, the request waits in Cubby's approval queue and nothing is
 refunded until staff approve it in Cubby.
 
-A payment can be refunded once. Part of it can be refunded, except for a bank (ACH) payment, which must be refunded
-in full. Only lease payments can be refunded through the API: a payment that includes merchandise, or pays for an
-auction, can only be refunded from the Cubby app.
+A payment can be refunded only once, in full or in part: after a partial refund, the rest cannot be refunded. A bank
+(ACH) payment must be refunded in full. Only lease payments can be refunded through the API: a payment that includes
+merchandise, or pays for an auction, can only be refunded from the Cubby app.
 
 A customer renting several units can pay for them in one payment, as described under
 [Payments Search](#payments-search). To refund such a payment, say how much of the refund goes to each lease in
-`leaseAmounts`: list every lease the payment paid, with amounts that add up to `amount`. Each lease's amount cannot
-exceed what the payment applied to that lease, which [Ledger Search](#ledger-search) shows as a `PAYMENT` entry.
+`leaseAmounts`: list every lease the payment paid, with amounts that add up to `amount`. Send `0` for a lease that
+gets no refund. Each lease's amount cannot exceed what the payment applied to that lease, which
+[Ledger Search](#ledger-search) shows as a `PAYMENT` entry.
 For a payment that paid one lease, `leaseAmounts` can be omitted.
 
 A card or bank refund that the payment provider does not settle at once is reported with `paymentStatus`
 `REFUND_INITIATED`. It becomes `REFUNDED` in [Payments Search](#payments-search) once the provider settles it.
-If the provider refuses the refund, or the call to it fails, nothing is refunded and the request is rejected with
-error code `8103`. You can retry it.
+A partial refund is also reported as `REFUNDED`. If the provider refuses the refund, or the call to it fails, nothing
+is refunded and the request is rejected with error code `8103`. You can retry it.
 
 If the payment has already been refunded, or a refund of it is already waiting for approval, the request is rejected
 with error code `8102`. A retry of a request that timed out is therefore safe.
@@ -5970,13 +6196,14 @@ with error code `8102`. A retry of a request that timed out is therefore safe.
 
 ### Response Parameters
 * `status` - `APPLIED` when the refund was sent, `PENDING_APPROVAL` when the request waits for approval
-* `paymentStatus` - the payment's status after the request, as [Payments Search](#payments-search) reports it
+* `paymentStatus` - the payment's status after the request, as [Payments Search](#payments-search) reports it.
+  It stays `SUCCEEDED` while the request waits for approval
 
 ### Error Conditions
 * `400` with code `8102` - the payment has already been refunded, or a refund of it is already waiting for approval
 * `400` with code `8103` - when `bypassApproval` is `true`: the payment provider refused or failed the refund, so
   nothing was refunded
-* `400` - the payment did not succeed, is not a lease payment, is a bank payment and `amount` is not its full
+* `400` - the payment did not succeed, is not a lease payment, is an ACH payment and `amount` is not its full
   amount, `leaseAmounts` is missing or does not match the leases the payment paid, or `reason` is longer than 250
   characters
 * `400` - when `bypassApproval` is `true`: the payment is a card or bank payment imported from another system,
@@ -6934,6 +7161,7 @@ completion can return a task the client never created.
         "amount": 10000,
         "direction": "CREDIT",
         "account": "PREPAID_RENT",
+        "mappedGlAccount": "Prepaid",
         "details": {
           "customerId": "cust_FH1Hw36xoLd",
           "customerName": "John Smith",
@@ -6950,6 +7178,7 @@ completion can return a task the client never created.
         "amount": 10000,
         "direction": "DEBIT",
         "account": "DEPOSIT",
+        "mappedGlAccount": "Deposit",
         "details": {
           "description": "Security Deposit",
           "customerId": "cust_FH1Hw36xoLd",
@@ -6967,6 +7196,7 @@ completion can return a task the client never created.
         "amount": 25031,
         "direction": "DEBIT",
         "account": "CREDIT_CARD_PAYMENTS",
+        "mappedGlAccount": "Credit Card",
         "details": {
           "cardType": "visa",
           "cardLastFour": "1111",
@@ -6985,6 +7215,7 @@ completion can return a task the client never created.
         "amount": 14100,
         "direction": "CREDIT",
         "account": "RENT",
+        "mappedGlAccount": "Rent",
         "details": {
           "customerId": "cust_FH1Hw36xoLd",
           "customerName": "John Smith",
@@ -7001,6 +7232,7 @@ completion can return a task the client never created.
         "amount": 282,
         "direction": "CREDIT",
         "account": "TAX_STATE",
+        "mappedGlAccount": "State Tax",
         "details": {
           "description": "2%",
           "customerId": "cust_FH1Hw36xoLd",
@@ -7018,6 +7250,7 @@ completion can return a task the client never created.
         "amount": 649,
         "direction": "CREDIT",
         "account": "TAX_LOCAL",
+        "mappedGlAccount": "Local Tax",
         "details": {
           "description": "4.6%",
           "customerId": "cust_FH1Hw36xoLd",
@@ -7035,6 +7268,7 @@ completion can return a task the client never created.
         "amount": 10000,
         "direction": "CREDIT",
         "account": "DEPOSIT",
+        "mappedGlAccount": "Deposit",
         "details": {
           "customerId": "cust_FH1Hw36xoLd",
           "customerName": "John Smith",
@@ -7059,67 +7293,79 @@ Generates a cash basis general ledger report for a facility over a specified tim
 
 ### Response Parameters
 
-The response contains an array of journal entries, each of which contains the following fields:
+Every payment and refund in the period has one line for the money itself, such as `CREDIT_CARD_PAYMENTS`, and one line
+for each charge it was applied to. These lines share the payment's `journalEntryId`.
 
-* `id` - the ID of the journal entry line item
-* `journalEntryId` - the ID of the journal entry
+When the report cannot match a payment to a charge, the payment still has two lines, but the second one has no `account`
+and has the same `id` as the first.
+
+Each line contains the following fields:
+
+* `id` - the ID of the line
+* `journalEntryId` - the ID of the journal entry that recorded the payment
 * `paymentTime` - the date and time the payment was made
-* `entryTime` - the date and time the journal entry was created
-* `amount` - the amount of the journal entry in cents
-* `direction` - the direction of the journal entry, which can be `DEBIT` or `CREDIT`
-* `account` - the account the journal entry is associated with, which can be one of the following:
-  * `ACCOUNT_RECEIVABLE` - Accounts Receivable
-  * `RENT` - Rent
-  * `INSURANCE` - Insurance
-  * `FEES` - Fees
-  * `DISCOUNTS` - Discounts
-  * `TAX_STATE` - State Tax
-  * `TAX_LOCAL` - Local Tax
-  * `PREPAID_RENT` - Prepaid
-  * `CREDIT_CARD_PAYMENTS` - Credit Card
-  * `OFFLINE_CARD_PAYMENTS` - Offline Card
-  * `CASH_PAYMENTS` - Cash
-  * `ACH_PAYMENTS` - ACH
-  * `ACSS_PAYMENTS` - ACSS
-  * `CHECK_PAYMENTS` - Check
-  * `MONEYORDER_PAYMENTS` - Money Order
-  * `VENMO_PAYMENTS` - Venmo
-  * `PAYPAL_PAYMENTS` - PayPal
-  * `ZELLE_PAYMENTS` - Zelle
-  * `CASH_APP_PAYMENTS` - Cash App
-  * `E_TRANSFER_PAYMENTS` - E-Transfer
-  * `ONLINE_BANKING_PAYMENTS` - Online Banking
-  * `DEPOSIT` - Deposit
-  * `OLD_SYSTEM` - Imported Balance
-  * `OLD_SYSTEM_DEPOSIT` - Imported Deposit
-  * `DAMAGE` - Damage
-  * `RETAINED_DEPOSIT` - Retained Deposit
-  * `BAD_DEBT` - Bad Debt
-  * `GIVEN_CREDITS` - Given Credits
-  * `CREDITS` - Credits
-  * `USED_CREDITS` - Used Credits
-  * `EXTERNAL_ACCOUNT` - External Account
-  * `WAIVED_FEES` - Waived Fees
-  * `WAIVED_DAMAGE` - Waived Damage
-  * `WAIVED_RENT` - Waived Rent
-  * `AUCTION` - Auctions
-  * `EXTERNAL_AUCTION` - External Auction
-  * `ACCOUNTS_PAYABLE` - Accounts Payable
-  * `RETAIL_SALES` - Retail Sales
-* `mappedGlAccount` - the mapped GL account for the journal entry, if such a mapping exists for the facility
-* `mappedGlAccountNumber` - the mapped GL account number for the journal entry, if such a mapping exists for the facility
-* `details` - an object containing additional details about the journal entry:
-  * `description` - a description of the journal entry
-  * `customerId` - the ID of the customer associated with the journal entry
-  * `customerName` - the name of the customer associated with the journal entry
-  * `leaseId` - the ID of the lease the journal entry is booked to. Omitted when the entry is not booked to a lease, such as an auction or merchandise sale entry
-  * `unitName` - the name of the unit associated with the journal entry
-  * `cardType` - the type of card used for the payment, if applicable
-  * `cardLastFour` - the last four digits of the card used for the payment, if applicable
-  * `checkNumber` - the check number used for the payment, if applicable
-  * `pricingGroupId` - the ID of the pricing group associated with the journal entry
-  * `coverageLevelId` - the ID of the coverage level associated with the journal entry, if applicable
-  * `feeId` - the ID of the fee associated with the journal entry, if applicable
+* `entryTime` - the date and time the charge on the line was recorded, which can be before the period. On the line for
+  the money itself, when the payment was recorded
+* `amount` - the amount of the line, in cents
+* `direction` - whether the amount is a `DEBIT` or a `CREDIT`
+* `account` - the account the line is posted to. One of the following:
+  * Payments and refunds, by payment method:
+    * `CREDIT_CARD_PAYMENTS` - card payments processed through Cubby
+    * `OFFLINE_CARD_PAYMENTS` - card payments processed outside Cubby
+    * `CASH_PAYMENTS` - cash
+    * `ACH_PAYMENTS` - direct debit from a US bank account
+    * `ACSS_PAYMENTS` - direct debit from a Canadian bank account
+    * `CHECK_PAYMENTS` - checks
+    * `MONEYORDER_PAYMENTS` - money orders
+    * `VENMO_PAYMENTS` - Venmo
+    * `PAYPAL_PAYMENTS` - PayPal
+    * `ZELLE_PAYMENTS` - Zelle
+    * `CASH_APP_PAYMENTS` - Cash App
+    * `E_TRANSFER_PAYMENTS` - e-Transfer
+    * `ONLINE_BANKING_PAYMENTS` - online banking
+    * `EXTERNAL_ACCOUNT` - a lease balance refunded to the customer by check
+  * Liabilities:
+    * `PREPAID_RENT` - money received before the charges it covers
+    * `DEPOSIT` - deposits held, such as security deposits and auction cleaning deposits
+    * `TAX_STATE` - state tax on charges
+    * `TAX_LOCAL` - local tax on charges
+  * Income:
+    * `RENT` - rent
+    * `INSURANCE` - insurance, less any insurance waived
+    * `FEES` - fees
+    * `DAMAGE` - damage charges
+    * `RETAIL_SALES` - merchandise sales
+    * `MANAGER_SPECIAL_SALES` - Manager Special sales: one-off sales recorded in the Cubby app, such as abandoned goods or surplus equipment
+    * `AUCTION` - winning bids from unit auctions, less the amount applied to the former tenant's balance
+    * `RETAINED_DEPOSIT` - deposits kept instead of refunded
+  * Reductions of income:
+    * `DISCOUNTS` - discounts on charges
+    * `WAIVED_RENT` - rent waived
+    * `WAIVED_FEES` - fees waived
+    * `WAIVED_DAMAGE` - damage charges waived
+  * Expenses:
+    * `EXTERNAL_AUCTION` - the fee a third-party platform kept from an auction sale
+    * `EXTERNAL_MANAGER_SPECIAL` - the fee a third-party platform kept from a Manager Special sale
+  * Balances imported from a previous system:
+    * `OLD_SYSTEM` - the offset to imported unpaid and prepaid balances
+    * `OLD_SYSTEM_DEPOSIT` - the offset to imported deposits
+  * Transfers and credits:
+    * `ACCOUNT_RECEIVABLE` - a balance transferred between leases
+    * `GIVEN_CREDITS` - a credit applied directly to a customer's balance
+* `mappedGlAccount` - the name of the GL account that the operator mapped `account` to. Without a mapping, Cubby's own name for the account
+* `mappedGlAccountNumber` - the number of the GL account that the operator mapped `account` to. Omitted without a mapping
+* `details` - additional details:
+  * `description` - what the line is for, such as `Security Deposit`
+  * `customerId` - the ID of the customer
+  * `customerName` - the name of the customer
+  * `leaseId` - the ID of the lease the line is booked to. Omitted when the line is not booked to a lease, such as an auction or merchandise sale entry
+  * `unitName` - the name of the unit
+  * `cardType` - the type of card used, only on the line for the money itself
+  * `cardLastFour` - the last four digits of the card used, only on the line for the money itself
+  * `checkNumber` - the number of the check, only on the line for the money itself
+  * `pricingGroupId` - the ID of the unit's pricing group
+  * `coverageLevelId` - for insurance charges, the ID of the coverage level
+  * `feeId` - for fee charges, the ID of the fee
 
 ### General Ledger Accrual Based Report
 
@@ -7148,7 +7394,7 @@ The response contains an array of journal entries, each of which contains the fo
         "id": "be_NBN5vzcHBv5",
         "journalEntryId": "je_Md6kbRese5r",
         "entryTime": "2024-01-01T00:00:00",
-        "facilityId": "fac_JPzPkHHhPcP",
+        "facilityId": "fac_C7bSZyPT6fp",
         "facilityName": "Test Facility",
         "customerId": "cust_JZQa2bFkpvW",
         "customerName": "John Smith",
@@ -7169,7 +7415,7 @@ The response contains an array of journal entries, each of which contains the fo
         "id": "be_PSwhQQa9UVC",
         "journalEntryId": "je_Md6kbRese5r",
         "entryTime": "2024-01-01T00:00:00",
-        "facilityId": "fac_JPzPkHHhPcP",
+        "facilityId": "fac_C7bSZyPT6fp",
         "facilityName": "Test Facility",
         "customerId": "cust_JZQa2bFkpvW",
         "customerName": "John Smith",
@@ -7190,7 +7436,7 @@ The response contains an array of journal entries, each of which contains the fo
         "id": "be_Pjn1cAekzuA",
         "journalEntryId": "je_Md6kbRese5r",
         "entryTime": "2024-01-01T00:00:00",
-        "facilityId": "fac_JPzPkHHhPcP",
+        "facilityId": "fac_C7bSZyPT6fp",
         "facilityName": "Test Facility",
         "customerId": "cust_JZQa2bFkpvW",
         "customerName": "John Smith",
@@ -7211,7 +7457,7 @@ The response contains an array of journal entries, each of which contains the fo
         "id": "be_Rqop5WxWs4L",
         "journalEntryId": "je_Md6kbRese5r",
         "entryTime": "2024-01-01T00:00:00",
-        "facilityId": "fac_JPzPkHHhPcP",
+        "facilityId": "fac_C7bSZyPT6fp",
         "facilityName": "Test Facility",
         "customerId": "cust_JZQa2bFkpvW",
         "customerName": "John Smith",
@@ -7232,7 +7478,7 @@ The response contains an array of journal entries, each of which contains the fo
         "id": "be_FWuEeHyLSz6",
         "journalEntryId": "je_Md6kbRese5r",
         "entryTime": "2024-01-01T00:00:00",
-        "facilityId": "fac_JPzPkHHhPcP",
+        "facilityId": "fac_C7bSZyPT6fp",
         "facilityName": "Test Facility",
         "customerId": "cust_JZQa2bFkpvW",
         "customerName": "John Smith",
@@ -7255,7 +7501,7 @@ The response contains an array of journal entries, each of which contains the fo
         "id": "be_AkGodRDQcfo",
         "journalEntryId": "je_Md6kbRese5r",
         "entryTime": "2024-01-01T00:00:00",
-        "facilityId": "fac_JPzPkHHhPcP",
+        "facilityId": "fac_C7bSZyPT6fp",
         "facilityName": "Test Facility",
         "customerId": "cust_JZQa2bFkpvW",
         "customerName": "John Smith",
@@ -7278,7 +7524,7 @@ The response contains an array of journal entries, each of which contains the fo
         "id": "be_GHQvBnczPcK",
         "journalEntryId": "je_Md6kbRese5r",
         "entryTime": "2024-01-01T00:00:00",
-        "facilityId": "fac_JPzPkHHhPcP",
+        "facilityId": "fac_C7bSZyPT6fp",
         "facilityName": "Test Facility",
         "customerId": "cust_JZQa2bFkpvW",
         "customerName": "John Smith",
@@ -7301,7 +7547,7 @@ The response contains an array of journal entries, each of which contains the fo
         "id": "be_NRD5PG38VXi",
         "journalEntryId": "je_Md6kbRese5r",
         "entryTime": "2024-01-01T00:00:00",
-        "facilityId": "fac_JPzPkHHhPcP",
+        "facilityId": "fac_C7bSZyPT6fp",
         "facilityName": "Test Facility",
         "customerId": "cust_JZQa2bFkpvW",
         "customerName": "John Smith",
@@ -7324,7 +7570,7 @@ The response contains an array of journal entries, each of which contains the fo
         "id": "be_BZyw4u5k3Qi",
         "journalEntryId": "je_Md6kbRese5r",
         "entryTime": "2024-01-01T00:00:00",
-        "facilityId": "fac_JPzPkHHhPcP",
+        "facilityId": "fac_C7bSZyPT6fp",
         "facilityName": "Test Facility",
         "customerId": "cust_JZQa2bFkpvW",
         "customerName": "John Smith",
@@ -7347,7 +7593,7 @@ The response contains an array of journal entries, each of which contains the fo
         "id": "be_KF1TCs8NTPz",
         "journalEntryId": "je_Md6kbRese5r",
         "entryTime": "2024-01-01T00:00:00",
-        "facilityId": "fac_JPzPkHHhPcP",
+        "facilityId": "fac_C7bSZyPT6fp",
         "facilityName": "Test Facility",
         "customerId": "cust_JZQa2bFkpvW",
         "customerName": "John Smith",
@@ -7387,62 +7633,74 @@ Generates an accrual basis general ledger report for a facility over a specified
 
 ### Response Parameters
 
-The response contains an array of journal entry line items, each of which contains the following fields:
+The response contains an array of journal entry lines. Lines with the same `journalEntryId` belong to one journal entry.
+Each line contains the following fields:
 
-* `id` - the ID of the journal entry line item
+* `id` - the ID of the line. A deferred line shares it with the line that recognizes the rest of the charge
 * `journalEntryId` - the ID of the journal entry
 * `entryTime` - the date and time the journal entry was created
-* `facilityId` - the ID of the facility associated with the journal entry
-* `facilityName` - the name of the facility associated with the journal entry
-* `customerId` - the ID of the customer associated with the journal entry
-* `customerName` - the name of the customer associated with the journal entry
-* `leaseId` - the ID of the lease the journal entry is booked to. Omitted when the entry is not booked to a lease, such as an auction or merchandise sale entry, or the payment method account side of a payment
-* `unitId` - the ID of the unit associated with the journal entry
-* `unitName` - the name of the unit associated with the journal entry
-* `account` - the account the journal entry is associated with, which can be one of the following:
-  * `ACCOUNT_RECEIVABLE` - Accounts Receivable
-  * `RENT` - Rent
-  * `INSURANCE` - Insurance
-  * `FEES` - Fees
-  * `DISCOUNTS` - Discounts
-  * `TAX_STATE` - State Tax
-  * `TAX_LOCAL` - Local Tax
-  * `PREPAID_RENT` - Prepaid
-  * `CREDIT_CARD_PAYMENTS` - Credit Card
-  * `OFFLINE_CARD_PAYMENTS` - Offline Card
-  * `CASH_PAYMENTS` - Cash
-  * `ACH_PAYMENTS` - ACH
-  * `ACSS_PAYMENTS` - ACSS
-  * `CHECK_PAYMENTS` - Check
-  * `MONEYORDER_PAYMENTS` - Money Order
-  * `VENMO_PAYMENTS` - Venmo
-  * `PAYPAL_PAYMENTS` - PayPal
-  * `ZELLE_PAYMENTS` - Zelle
-  * `CASH_APP_PAYMENTS` - Cash App
-  * `E_TRANSFER_PAYMENTS` - E-Transfer
-  * `ONLINE_BANKING_PAYMENTS` - Online Banking
-  * `DEPOSIT` - Deposit
-  * `OLD_SYSTEM` - Imported Balance
-  * `OLD_SYSTEM_DEPOSIT` - Imported Deposit
-  * `DAMAGE` - Damage
-  * `RETAINED_DEPOSIT` - Retained Deposit
-  * `BAD_DEBT` - Bad Debt
-  * `GIVEN_CREDITS` - Given Credits
-  * `CREDITS` - Credits
-  * `USED_CREDITS` - Used Credits
-  * `EXTERNAL_ACCOUNT` - External Account
-  * `WAIVED_FEES` - Waived Fees
-  * `WAIVED_DAMAGE` - Waived Damage
-  * `WAIVED_RENT` - Waived Rent
-  * `AUCTION` - Auctions
-  * `EXTERNAL_AUCTION` - External Auction
-  * `ACCOUNTS_PAYABLE` - Accounts Payable
-  * `RETAIL_SALES` - Retail Sales
-* `deferred` - `true` when the line is the deferred part of `account`: revenue billed in or before the report window for days after it. A deferred line has the same `id` as the line that recognizes the rest of the charge. When revenue deferred in an earlier period is recognized in the report window, the deferred line reverses it with the opposite `debit` or `credit`
-* `mappedGlAccount` - the mapped GL account for the journal entry, if such a mapping exists for the facility
-* `mappedGlAccountNumber` - the mapped GL account number for the journal entry, if such a mapping exists for the facility
-* `taxExempt` - a boolean indicating if the journal entry is tax exempt
-* `taxCategory` - the tax category for the journal entry, which can be one of the following:
+* `facilityId` - the ID of the facility
+* `facilityName` - the name of the facility
+* `customerId` - the ID of the customer
+* `customerName` - the name of the customer
+* `leaseId` - the ID of the lease the line is booked to. Omitted when the line is not booked to a lease, such as an auction or merchandise sale entry, or the payment method account side of a payment
+* `unitId` - the ID of the unit
+* `unitName` - the name of the unit
+* `accruesOn` - the first day of the period the charge covers. Omitted when the charge covers no period, and on lines that reverse revenue deferred in an earlier period
+* `accruesThrough` - the last day of the period the charge covers. Omitted in the same cases as `accruesOn`
+* `account` - the account the line is posted to. One of the following:
+  * Receivables:
+    * `ACCOUNT_RECEIVABLE` - what customers owe
+  * Payments and refunds, by payment method:
+    * `CREDIT_CARD_PAYMENTS` - card payments processed through Cubby
+    * `OFFLINE_CARD_PAYMENTS` - card payments processed outside Cubby
+    * `CASH_PAYMENTS` - cash
+    * `ACH_PAYMENTS` - direct debit from a US bank account
+    * `ACSS_PAYMENTS` - direct debit from a Canadian bank account
+    * `CHECK_PAYMENTS` - checks
+    * `MONEYORDER_PAYMENTS` - money orders
+    * `VENMO_PAYMENTS` - Venmo
+    * `PAYPAL_PAYMENTS` - PayPal
+    * `ZELLE_PAYMENTS` - Zelle
+    * `CASH_APP_PAYMENTS` - Cash App
+    * `E_TRANSFER_PAYMENTS` - e-Transfer
+    * `ONLINE_BANKING_PAYMENTS` - online banking
+    * `EXTERNAL_ACCOUNT` - a lease balance refunded to the customer by check
+  * Liabilities:
+    * `PREPAID_RENT` - money received before the charges it covers
+    * `DEPOSIT` - deposits held, such as security deposits and auction cleaning deposits
+    * `TAX_STATE` - state tax on charges
+    * `TAX_LOCAL` - local tax on charges
+  * Income:
+    * `RENT` - rent
+    * `INSURANCE` - insurance, less any insurance waived
+    * `FEES` - fees
+    * `DAMAGE` - damage charges
+    * `RETAIL_SALES` - merchandise sales
+    * `MANAGER_SPECIAL_SALES` - Manager Special sales: one-off sales recorded in the Cubby app, such as abandoned goods or surplus equipment
+    * `AUCTION` - winning bids from unit auctions, less the amount applied to the former tenant's balance
+    * `RETAINED_DEPOSIT` - deposits kept instead of refunded
+  * Reductions of income:
+    * `DISCOUNTS` - discounts on charges
+    * `WAIVED_RENT` - rent waived
+    * `WAIVED_FEES` - fees waived
+    * `WAIVED_DAMAGE` - damage charges waived
+  * Expenses:
+    * `BAD_DEBT` - unpaid balances written off
+    * `EXTERNAL_AUCTION` - the fee a third-party platform kept from an auction sale
+    * `EXTERNAL_MANAGER_SPECIAL` - the fee a third-party platform kept from a Manager Special sale
+  * Balances imported from a previous system:
+    * `OLD_SYSTEM` - the offset to imported unpaid and prepaid balances
+    * `OLD_SYSTEM_DEPOSIT` - the offset to imported deposits
+  * Customer credits:
+    * `GIVEN_CREDITS` - credits issued to customers, or applied directly to their balance
+    * `CREDITS` - credits not used yet
+    * `USED_CREDITS` - credits applied to charges. The same amount is also in the waived account for the charge, or in `INSURANCE` for insurance, so count it only once
+* `deferred` - `true` when the line is the deferred part of `account`: revenue billed in or before the report window for days after it. When revenue deferred in an earlier period is recognized in the report window, the deferred line reverses it with the opposite `debit` or `credit`
+* `mappedGlAccount` - the name of the GL account that the operator mapped `account` to. Empty without a mapping
+* `mappedGlAccountNumber` - the number of the GL account that the operator mapped `account` to. Empty without a mapping
+* `taxExempt` - `true` when the customer was marked as tax exempt for this charge
+* `taxCategory` - the tax category of the charge. One of the following:
   * `RENT_ENCLOSED_STORAGE` - Rent for enclosed storage
   * `RENT_PARKING_SPACE` - Rent for parking space
   * `RENT_MOBILE_STORAGE` - Rent for mobile storage
@@ -7456,10 +7714,11 @@ The response contains an array of journal entry line items, each of which contai
   * `DAMAGE` - Damage
   * `DEPOSIT` - Deposit
   * `AUCTION` - Auction
-  * `EXTERNAL_AUCTION` - External Auction
-* `explanation` - a description of the journal entry
-* `debit` - the debit amount for the journal entry in cents
-* `credit` - the credit amount for the journal entry in cents
+  * `EXTERNAL_AUCTION` - the fee a third-party platform kept from an auction sale
+  * `EXTERNAL_MANAGER_SPECIAL` - the fee a third-party platform kept from a Manager Special sale
+* `explanation` - what the line is for, such as `Move-In Fee $25.0`
+* `debit` - the amount debited, in cents. `0` on a credit line
+* `credit` - the amount credited, in cents. `0` on a debit line
 
 ### Aged Receivables Report
 
